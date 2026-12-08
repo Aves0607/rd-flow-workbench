@@ -164,7 +164,7 @@
     ['模型文件已就绪，可以生成图像。','模型檔案已就緒，可以產生圖像。','Model files are ready. You can generate images.'],
     ['模型文件正在下载，请等待下载完成。','模型檔案正在下載，請等待下載完成。','Wait for the model download to finish.'],
     ['请等待本次生成完成后再下载。','請等待本次生成完成後再下載。','Wait for the current generation to finish before downloading.'],
-    ['找不到官方推理源码，请按安装说明配置 RD Flow 64 后再下载。','找不到官方推論原始碼，請依安裝說明設定 RD Flow 64 後再下載。','Official inference code was not found. Set up RD Flow 64 using the installation instructions before downloading.'],
+    ['请先运行 Install RD Flow Runtime.cmd 安装官方推理源码和运行环境，然后重启工作台。','請先執行 Install RD Flow Runtime.cmd 安裝官方推論原始碼和執行環境，然後重新啟動工作台。','Run Install RD Flow Runtime.cmd to install the official inference code and runtime, then restart the workbench.'],
     ['请先运行 Install RD Flow Runtime.cmd 安装运行环境。','請先執行 Install RD Flow Runtime.cmd 安裝執行環境。','Run Install RD Flow Runtime.cmd to install a runtime first.'],
     ['运行环境无法下载模型，请重新安装运行环境后再试。','執行環境無法下載模型，請重新安裝執行環境後再試。','This runtime cannot download the model. Reinstall the runtime and try again.'],
     ['磁盘空间不足，请释放空间后重试。','磁碟空間不足，請釋放空間後再試。','Not enough disk space. Free some space and try again.'],

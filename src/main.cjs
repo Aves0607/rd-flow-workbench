@@ -205,7 +205,7 @@ ipcMain.handle('rd:download-weights', async event => {
   if (activeGeneration) throw new Error('请等待本次生成完成后再下载。');
   if (activeDownload) throw new Error('模型文件正在下载，请等待下载完成。');
   if (!fs.existsSync(path.join(modelRoot, 'rdflow', 'pipeline.py'))) {
-    throw new Error('找不到官方推理源码，请按安装说明配置 RD Flow 64 后再下载。');
+    throw new Error('请先运行 Install RD Flow Runtime.cmd 安装官方推理源码和运行环境，然后重启工作台。');
   }
   const python = runtimes.weightsPython();
   if (!python) throw new Error('请先运行 Install RD Flow Runtime.cmd 安装运行环境。');
