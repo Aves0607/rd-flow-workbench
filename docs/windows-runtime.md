@@ -1,11 +1,10 @@
 # Windows 生成环境
 
-工作台需要 RD Flow 64 的官方推理源码和模型缓存。默认使用与工作台同级的 `rd-flow-64` 目录，也支持把工作台放在官方源码目录内。若源码放在其他位置，将 `RD_FLOW_HOME` 设为包含 `rdflow\pipeline.py` 的目录，再从设置该变量的终端安装并启动。各运行环境共用推理源码目录下的 `.hf-cache`。
+安装脚本默认复用工作台附近的官方源码，或在工作台目录旁下载官方源码到 `rd-flow-64`。若源码放在其他位置，将 `RD_FLOW_HOME` 设为包含 `rdflow\pipeline.py` 的目录，再从设置该变量的终端安装并启动。各运行环境共用推理源码目录下的 `.hf-cache`。
 
-1. 安装 64 位 Python 3.12 或 3.13。AMD ROCm 方案需要 64 位 Python 3.12 和受支持的 Windows 11 显卡驱动。
-2. 双击 `Install RD Flow Runtime.cmd`，按硬件选择下表中的方案。已有可用环境可以直接继续用。
-3. 打开工作台，进入 **设置 → 模型配置 → 下载模型文件**。绘图模型和文本编码器会从官方 Hugging Face 仓库下载，首次约 6.8 GB，已有缓存会复用。命令行也可通过安装脚本的 **Download model weights** 选项下载。
-4. 点击 **检测运行环境**。「自动」会尝试通过检测的 GPU，再尝试 CPU。也可以手动指定后端和精度。
+1. 双击 `Install RD Flow Runtime.cmd` 开始自动安装。脚本复用已有的 64 位 Python 3.12 或 3.13，缺失时从 Python.org 下载。CPU 环境会独立安装。GPU 后端根据检测到的显卡安装，并实际执行一次张量运算验证。
+2. 脚本从官方 Hugging Face 仓库下载共享的绘图模型和文本编码器。首次权重下载约 6.8 GB，重试时会复用缓存。
+3. 安装完成后，在 **设置 → 模型配置** 检测设备并切换后端。若需只安装某个环境，可用 `.\Install RD Flow Runtime.cmd` 的 `-Backend` 参数，取值为 `cpu`、`cuda`、`cuda-legacy`、`xpu`、`rocm` 或 `weights`。
 
 | 方案 | 运行环境目录 | 适用设备 |
 | --- | --- | --- |
