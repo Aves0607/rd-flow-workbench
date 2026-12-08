@@ -1,32 +1,65 @@
-# RD Flow Workbench
+<p align="center">
+  <img src="assets/icons/rd-icon.png" width="72" alt="RD Flow Workbench icon">
+</p>
+<h1 align="center">RD Flow Workbench</h1>
+<p align="center">A standalone pixel art generation app for Windows, powered by RD Flow 64.</p>
+<p align="center">
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><img src="https://img.shields.io/github/v/release/Aves0607/rd-flow-workbench?label=release" alt="Latest release"></a>
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20x64-0078D4" alt="Windows x64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/workbench%20license-MIT-green" alt="Workbench license: MIT"></a>
+</p>
+<p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a>
+  <br>
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><strong>Download for Windows</strong></a>
+  · <a href="https://github.com/Aves0607/rd-flow-workbench/releases">Release notes</a>
+  · <a href="https://github.com/Aves0607/rd-flow-workbench/issues">Report an issue</a>
+</p>
 
-RD Flow Workbench 是面向 RD Flow 系列的独立 Windows 像素画工作台。它通过 Python 直接调用官方推理管线，无需安装 ComfyUI。目前支持 **RD Flow 64**。
+RD Flow Workbench is a community project that runs Retro Diffusion's [RD Flow 64](https://github.com/Retro-Diffusion/rd-flow-64) inference pipeline locally. It works without ComfyUI.
 
-- 文生图、剪影上色、自定义色板，以及像素级画布预览。
-- PNG 内嵌生成参数，支持从历史图库复用参数和剪影。
-- 支持 CPU 及受兼容驱动支持的 NVIDIA CUDA、Intel XPU、AMD ROCm 设备。
-- 提供简体中文、繁體中文和 English 界面，以及可选的 API 提示词助手。
+## Quick start
 
-这是社区项目。RD Flow 64 模型及推理代码由 Retro Diffusion 开发。
+1. Download the **Windows x64 ZIP** from the [latest release](https://github.com/Aves0607/rd-flow-workbench/releases/latest) and extract the entire archive to a writable folder.
+2. Run `Install RD Flow Runtime.cmd`. It sets up the upstream inference code, installs Python if needed, installs a separate CPU environment, and detects and verifies a suitable GPU backend. It then downloads the shared drawing model and text encoder from [Hugging Face](https://huggingface.co/Retro-Diffusion/rd-flow-64). The weights require about **6.8 GB** of downloads, plus disk space for Python and PyTorch.
+3. Open `RD Flow 64 Workbench.exe` **in the same folder as the installer**. Use that EXE on subsequent launches. Choose CPU or a verified GPU under **Settings → Model Configuration**.
 
-## 安装 Windows 便携版
+The portable ZIP includes Electron, so Node.js is only needed when building or running from source. Setup may reuse an existing RD Flow 64 installation or create an adjacent `rd-flow-64` folder. Model weights are cached in `.hf-cache` under that folder, and generated PNGs are saved to `outputs/workbench`.
 
-1. 在 [GitHub Releases](https://github.com/Aves0607/rd-flow-workbench/releases) 下载 **v0.1.1 或更新版本**的 Windows x64 便携 ZIP，完整解压。便携版已包含 Electron，无需安装 Node.js。
-2. 双击 `Install RD Flow Runtime.cmd`。脚本会补齐官方推理源码和 Python，独立安装 CPU 环境，检测并验证适用的 GPU 后端，最后下载共用的绘图模型和文本编码器。首次下载权重约 6.8 GB，Python 和 PyTorch 需要额外空间。
-3. 安装完成后双击 `RD Flow 64 Workbench.exe`。在 **设置 → 模型配置** 可检测设备、切换 CPU 和通过检测的 GPU。在 GPU 或驱动不兼容时，仍可使用已装好的 CPU 环境。参见 [Windows 运行环境](docs/windows-runtime.md)。
+## Features
 
-安装脚本默认在工作台目录旁创建 `rd-flow-64`。模型文件来自 [Retro Diffusion 的 Hugging Face 仓库](https://huggingface.co/Retro-Diffusion/rd-flow-64)，缓存位于推理源码目录下的 `.hf-cache`，生成的图片位于 `outputs/workbench`。已有 RD Flow 64 安装时，也可通过 [`RD_FLOW_HOME`](docs/windows-runtime.md) 指定原目录。
+- **Generate and color silhouettes.** Create sprites from text or color a silhouette you draw or import.
+- **Work with palettes.** Use model colors or a custom palette, and save palettes from generated images.
+- **Review and reuse results.** Browse your history, favorite images, reuse generation parameters, or bring a result back as a silhouette. Generation parameters are embedded in saved PNGs.
+- **Inspect and export pixel art.** Zoom and pan on the canvas, then export at the original or an enlarged PNG size.
+- **Write prompts with optional API assistance.** The interface is available in English, Simplified Chinese, and Traditional Chinese.
 
-## 从源码运行或构建
+## System requirements
 
-需要 Windows x64 和 Node.js 22.12 或更新版本。在本仓库目录运行 `Install RD Flow Runtime.cmd`，由脚本准备官方推理源码与运行环境。
+| Component | Support |
+| --- | --- |
+| Desktop app | Windows x64 |
+| CPU | A separate fallback environment is set up on every automatic install |
+| GPU | NVIDIA CUDA, Intel Arc/XPU, or AMD ROCm on supported hardware and drivers |
+| First-time setup | Internet connection and space for the weights and local runtimes |
 
-- 在工作台源码目录执行 `npm.cmd ci` 安装依赖，然后执行 `npm.cmd start` 启动。
-- 要构建 Windows 便携版，安装依赖后运行 `Build RD Flow.bat`。完整程序位于 `desktop/`，可用 `Start RD Flow.cmd` 或 `desktop/RD Flow 64 Workbench.exe` 启动。
+See the [Windows runtime guide (简体中文)](docs/windows-runtime.md) for backend compatibility, reuse of existing installations via `RD_FLOW_HOME`, and manual setup options. See the [upstream prompting guide](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/PROMPTING.md) for prompt examples and images.
 
-## 上游项目和授权
+## Run from source
 
-- 工作台源码采用 [MIT 许可](https://github.com/Aves0607/rd-flow-workbench/blob/main/LICENSE)。便携包内的工作台许可文件为 `WORKBENCH-LICENSE.txt`。
-- [RD Flow 64 官方推理代码](https://github.com/Retro-Diffusion/rd-flow-64)采用 MIT 许可。参见[第三方声明](THIRD_PARTY_NOTICES.md)。
-- [官方提示词指南](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/PROMPTING.md)提供完整说明和原始配图。
-- 绘图模型和文本编码器由用户本地下载。绘图模型的使用须遵守 [RD Flow 64 模型许可](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/MODEL_LICENSE.md)，其中对本地模型商业使用有限制。配套文本编码器按该许可第 8 节所述的 Apache 2.0 授权。
+On Windows x64, install Node.js 22.12 or newer. From the repository root, run the runtime installer, then install the app dependencies and launch Electron:
+
+```powershell
+& '.\Install RD Flow Runtime.cmd'
+npm.cmd ci
+npm.cmd start
+```
+
+To build the portable app, run `Build RD Flow.bat` after installing the Node.js dependencies. The build goes to `desktop/`. Launch it with `Start RD Flow.cmd` or `desktop/RD Flow 64 Workbench.exe`.
+
+## License and credits
+
+- **Workbench source:** [MIT License](LICENSE). The portable package includes it as `WORKBENCH-LICENSE.txt`.
+- **Upstream inference code:** Retro Diffusion's [RD Flow 64 repository](https://github.com/Retro-Diffusion/rd-flow-64) is MIT licensed.
+- **Downloaded weights:** The drawing model is covered by the [RD Flow 64 Model License](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/MODEL_LICENSE.md), which restricts commercial use of the local model. Section 8 identifies the bundled upstream text encoder as Apache 2.0 licensed. The Windows ZIP downloads these weights during setup.
+- **Dependencies and attribution:** See [Third-party notices](THIRD_PARTY_NOTICES.md).

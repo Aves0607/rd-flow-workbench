@@ -1,0 +1,65 @@
+<p align="center">
+  <img src="assets/icons/rd-icon.png" width="72" alt="RD Flow Workbench 图标">
+</p>
+<h1 align="center">RD Flow Workbench</h1>
+<p align="center">基于 RD Flow 64 的独立 Windows 像素画生成工作台。</p>
+<p align="center">
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><img src="https://img.shields.io/github/v/release/Aves0607/rd-flow-workbench?label=release" alt="最新版本"></a>
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20x64-0078D4" alt="Windows x64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/workbench%20license-MIT-green" alt="工作台许可：MIT"></a>
+</p>
+<p align="center">
+  <a href="README.md">English</a> · 简体中文
+  <br>
+  <a href="https://github.com/Aves0607/rd-flow-workbench/releases/latest"><strong>下载 Windows 版</strong></a>
+  · <a href="https://github.com/Aves0607/rd-flow-workbench/releases">发布记录</a>
+  · <a href="https://github.com/Aves0607/rd-flow-workbench/issues">反馈问题</a>
+</p>
+
+RD Flow Workbench 是一个社区项目，直接在本机运行 Retro Diffusion 的 [RD Flow 64](https://github.com/Retro-Diffusion/rd-flow-64) 推理管线，无需安装 ComfyUI。
+
+## 快速开始
+
+1. 从[最新版本](https://github.com/Aves0607/rd-flow-workbench/releases/latest)下载 **Windows x64 ZIP**，完整解压到有写入权限的文件夹。
+2. 双击 `Install RD Flow Runtime.cmd`。脚本会准备官方推理源码、按需安装 Python、独立安装 CPU 环境，并检测和验证适用的 GPU 后端。随后从 [Hugging Face](https://huggingface.co/Retro-Diffusion/rd-flow-64) 下载共用的绘图模型和文本编码器。首次下载权重约 **6.8 GB**，Python 和 PyTorch 需要额外磁盘空间。
+3. 双击**与安装脚本同一层**的 `RD Flow 64 Workbench.exe`。以后直接打开该 EXE。在 **设置 → 模型配置** 中选择 CPU 或通过检测的 GPU。
+
+便携包已包含 Electron，Node.js 只在从源码启动或构建时需要。安装器会尝试复用已有的 RD Flow 64 目录，也可以在解压目录旁创建 `rd-flow-64`。权重缓存在推理源码目录下的 `.hf-cache`，生成的 PNG 保存在该目录下的 `outputs/workbench`。
+
+## 功能
+
+- **文生图与剪影上色。** 用提示词生成像素图，或为自己绘制、导入的剪影上色。
+- **色板管理。** 使用模型配色、自定义色板，也可以保存生成图的色板。
+- **历史图库与参数复用。** 浏览和收藏图片，载入生成参数，或将结果转为剪影。保存的 PNG 内嵌生成参数。
+- **像素画布与导出。** 缩放、拖动画布查看细节，支持原图和放大尺寸 PNG 导出。
+- **可选 API 提示词助手。** 界面支持简体中文、繁體中文和 English。
+
+## 系统要求
+
+| 项目 | 支持情况 |
+| --- | --- |
+| 桌面程序 | Windows x64 |
+| CPU | 自动安装时会准备独立的 CPU 环境 |
+| GPU | 支持兼容显卡和驱动上的 NVIDIA CUDA、Intel Arc/XPU 或 AMD ROCm |
+| 首次部署 | 需要联网，并为权重和运行环境预留磁盘空间 |
+
+后端兼容性、通过 `RD_FLOW_HOME` 复用已有安装的方法，以及手动安装选项，见 [Windows 运行环境](docs/windows-runtime.md)。提示词示例和配图见[上游提示词指南](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/PROMPTING.md)。
+
+## 从源码运行
+
+在 Windows x64 上安装 Node.js 22.12 或更新版本。从仓库根目录运行环境安装脚本，再安装应用依赖并启动：
+
+```powershell
+& '.\Install RD Flow Runtime.cmd'
+npm.cmd ci
+npm.cmd start
+```
+
+安装 Node.js 依赖后可运行 `Build RD Flow.bat` 构建便携版。产物位于 `desktop/`，可用 `Start RD Flow.cmd` 或 `desktop/RD Flow 64 Workbench.exe` 启动。
+
+## 许可与鸣谢
+
+- **工作台源码**采用 [MIT 许可](LICENSE)。便携包里的许可文件名为 `WORKBENCH-LICENSE.txt`。
+- **上游推理代码**由 Retro Diffusion 开发，[RD Flow 64 仓库](https://github.com/Retro-Diffusion/rd-flow-64)采用 MIT 许可。
+- **下载的模型权重**有各自的授权。绘图模型适用 [RD Flow 64 模型许可](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/MODEL_LICENSE.md)，该许可限制本地模型的商业使用。第 8 节说明配套文本编码器按 Apache 2.0 授权。Windows 便携版在安装时下载这些权重。
+- **依赖与来源**见[第三方声明](THIRD_PARTY_NOTICES.md)。
