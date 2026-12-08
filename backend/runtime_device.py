@@ -83,6 +83,7 @@ def probe_runtime(family):
     import transformers
 
     if family == "cpu":
+        probe_device(torch, "cpu", torch.float32)
         return {"devices": [{"name": "CPU", "index": 0, "fp32": True, "bf16": False}], "torch": torch.__version__}
     backend = backend_for(torch, family)
     devices = []
