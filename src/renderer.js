@@ -6,8 +6,23 @@
   const get = selector => root.querySelector(selector);
   const form = get("form");
   const guide = get(".rd-guide");
-  get("[data-guide]").onclick = () => guide.showModal();
+  const copyGuideStatus = guide.querySelector("[data-guide-copy-status]");
+  get("[data-guide]").onclick = () => {
+    copyGuideStatus.textContent = "";
+    copyGuideStatus.classList.remove("rd-error");
+    guide.showModal();
+  };
   get("[data-close-guide]").onclick = () => guide.close();
+  guide.querySelector("[data-copy-guide]").onclick = async () => {
+    try {
+      await window.rdFlow.copyCaptionInstructions();
+      copyGuideStatus.classList.remove("rd-error");
+      text(copyGuideStatus, "已复制到剪贴板。");
+    } catch {
+      copyGuideStatus.classList.add("rd-error");
+      text(copyGuideStatus, "复制失败，请重试。");
+    }
+  };
 
   lucide.createIcons({attrs:{width:16,height:16}});
   const library = get('dialog[aria-labelledby="rd-library-title"]');

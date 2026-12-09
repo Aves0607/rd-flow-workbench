@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('rdFlow', {
   inspectPng: name => ipcRenderer.invoke('rd:inspect-png', name),
   historyAction: (action, names, confirm = false) => ipcRenderer.invoke('rd:history-action', { action, names, confirm }),
   openOutput: favorites => ipcRenderer.invoke('rd:open-output', favorites),
+  copyCaptionInstructions: () => ipcRenderer.invoke('rd:copy-caption-instructions'),
   assistantConfig: () => ipcRenderer.invoke('rd:assistant-config'),
   assistantModels: draft => ipcRenderer.invoke('rd:assistant-models', draft),
   assistantConnect: draft => ipcRenderer.invoke('rd:assistant-connect', draft),

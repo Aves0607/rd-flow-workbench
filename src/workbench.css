@@ -288,6 +288,10 @@ dialog>header .rd-icon {background:transparent;border-color:transparent}
 .rd-runtime-report {white-space:pre-line;overflow-wrap:anywhere}
 .rd-assistant-config,.rd-assistant-preferences {display:grid;gap:11px}
 .rd-assistant-config small {font-weight:400}
+.rd-assistant-key-row {display:flex;align-items:center;gap:8px}
+.rd-assistant-key-row input,.rd-assistant-key-mask {flex:1;min-width:0}
+.rd-assistant-key-mask {display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border:1px solid var(--hair);border-radius:8px;color:var(--muted)}
+.rd-assistant-key-row button {flex:none}
 .rd-assistant-model-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
 .rd-assistant-model-row button {min-height:34px;white-space:nowrap}
 .rd-assistant-model-row select::picker(select) {max-inline-size:min(420px,calc(100vw - 32px))}
@@ -340,6 +344,10 @@ dialog>header .rd-icon {background:transparent;border-color:transparent}
 .rd-assistant-compose .rd-icon:enabled:hover {background:color-mix(in srgb,var(--accent) 85%,var(--ink))}
 .rd-guide {width:min(1130px,calc(100% - 32px));line-height:1.65}
 .rd-guide>header {position:sticky;top:-20px;background:var(--paper);padding-top:8px;z-index:1}
+.rd-guide-ai {gap:12px;padding:12px 14px;background:var(--field);border:1px solid var(--hair);border-radius:8px}
+.rd-guide-ai>div {flex:1 1 270px;min-width:0}
+.rd-guide-ai button {flex:none;color:var(--accent)}
+.rd-guide-ai small:empty {display:none}
 .rd-guide ol {padding-left:1.55em;margin:6px 0}
 .rd-guide p+p,.rd-guide h3+p {margin-top:6px}
 .rd-guide article {display:grid;gap:10px;margin-top:18px}

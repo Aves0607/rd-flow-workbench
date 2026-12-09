@@ -20,7 +20,7 @@
       <div class="rd-mode" role="group" aria-label="生成模式"><button type="button" data-mode="text">文生图</button><button type="button" data-mode="shape">剪影上色</button></div>
       <div class="rd-caption">
         <div class="rd-caption-heading"><label for="rd-prompt">提示词</label><button type="button" class="rd-help" data-guide aria-label="提示词写法指南" aria-haspopup="dialog" data-tooltip="提示词写法指南">?</button><small class="rd-prompt-count"></small></div>
-        <textarea id="rd-prompt" required lang="en" spellcheck="false"></textarea>
+        <textarea id="rd-prompt" placeholder="请用英文描述你想生成的画面。&#10;&#10;例如：A small brass lantern hangs from a curved hook. Amber light shines through its glass panels." required lang="en" spellcheck="false"></textarea>
         <div class="rd-options">
           <div class="rd-option-row">
             <label>张数 <select name="batch"><option>1</option><option>2</option><option>4</option></select></label>
@@ -199,22 +199,29 @@
   </dialog>
   <dialog class="rd-guide" aria-labelledby="rd-guide-title">
     <header class="rd-row"><h2 id="rd-guide-title">提示词写法指南</h2><button class="rd-icon" type="button" data-close-guide aria-label="关闭提示词指南"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    <section class="rd-guide-ai rd-row">
+      <div>
+        <h3>让 AI 帮你写提示词</h3>
+        <p>在 AI 对话里先写下你想画的内容，可以用中文。换行粘贴这段指令，一起发送，再把返回的英文提示词粘回工作台。</p>
+        <small data-guide-copy-status role="status"></small>
+      </div>
+      <button type="button" data-copy-guide><i data-lucide="copy" aria-hidden="true"></i>复制 AI 写作指令</button>
+    </section>
     <p>RD Flow 64 的训练描述采用固定顺序。建议写 <strong>120–200 个英文单词</strong>，用一般现在时，把想画的内容写成完整句子。</p>
     <section><h3>按这个顺序写</h3><ol>
       <li><strong>主体。</strong>先用一句话点明要画什么。</li>
       <li><strong>部件。</strong>从上到下描述颜色、形状、大小和相对位置。</li>
       <li><strong>姿态。</strong>说明主体的动作和朝向。</li>
       <li><strong>构图。</strong>说明视角、取景、主体位置和画面占比。</li>
-      <li><strong>背景。</strong>透明主体四周留白，完整入画，可写 <span lang="en">“The background is transparent.”</span> 场景则关闭透明背景，描述铺满画面的环境。</li>
+      <li><strong>背景。</strong>是否使用透明背景由界面开关决定。想画场景时，在提示词里描述能看见的环境。</li>
       <li><strong>画法。</strong>最后交代轮廓、阴影、光向、高光和主要色调。</li>
     </ol></section>
     <section><h3>用词和参数</h3><p>每句都写看得见的内容。用 pale blue-white、deep crimson 等颜色词，以及 upper left、lower third 等方位词。锁定色板时，只描述色板中已有的颜色。建议引导强度 3–4；过高容易让主体超出画框，颜色也会变平。</p>
     <p>省略 pixel art、pixelated、64x64、sprite、image、picture 等媒介词，避免关键词堆叠和 possibly、seems 等猜测。模型没有负面提示词，提到的物体都有可能出现。</p></section>
     <section><h3>提示词示例</h3>
-      <article><h4>红色药水瓶 · 透明背景</h4><p>从软木塞、瓶颈写到液面和瓶身，再定正面视角、四周留白与左上方高光。</p><details><summary>查看英文提示词</summary><p lang="en">A small red potion bottle stands upright in the middle of the frame. A light brown cork seals the narrow neck. The shoulders widen into a pear-shaped glass body with a flat base. Dark ruby liquid reaches halfway up the body, with a bright red line across its surface. The bottle faces forward, with clear space on every side. The background is transparent. A burgundy outline traces the glass, and two pale reflections catch the light along the left shoulder.</p></details></article>
+      <article><h4>红色药水瓶 · 透明背景</h4><p>从软木塞、瓶颈写到液面和瓶身，再定正面视角、四周留白与左上方高光。</p><details><summary>查看英文提示词</summary><p lang="en">A small red potion bottle stands upright in the middle of the frame. A light brown cork seals the narrow neck. The shoulders widen into a pear-shaped glass body with a flat base. Dark ruby liquid reaches halfway up the body, with a bright red line across its surface. The bottle faces forward, with clear space on every side. A burgundy outline traces the glass, and two pale reflections catch the light along the left shoulder.</p></details></article>
       <article><h4>秋林小径 · 不透明场景</h4><p>先写小径从下方延伸并向右弯曲，再交代两旁树木、落叶、远景和暖色调。</p><details><summary>查看英文提示词</summary><p lang="en">An autumn forest path enters from the lower left and bends right around a tall oak. Amber leaves scatter over the warm brown dirt. Thin pale trunks stand beyond the bend, with dark orange foliage above them. Looking along the path, the nearest trees frame a small opening of cool blue sky in the distance. The forest fills the frame. Soft light from the upper right brightens the path and leaves the left side in deep brown shade.</p></details></article>
     </section>
-    <details><summary>用语言模型扩写</summary><p>用 &lt;request&gt; 包住想法，要求模型仅输出英文描述。保留指定主体和姿态，细节来自主体本身。可给两段背景模式相同、题材无关的示例。原项目建议温度 0.5、最多 700 个输出 token。其命令行 --expand 会整理措辞和背景描述，并将扩写结果限制在 240 词以内。</p></details>
     <small>来源：Retro Diffusion · RD Flow 64 / PROMPTING.md</small>
   </dialog>
   <dialog class="rd-settings" aria-labelledby="rd-settings-title">
@@ -284,7 +291,17 @@
           <form class="rd-assistant-config" autocomplete="off">
             <small>支持 OpenAI 兼容的 Chat Completions 接口。发送的需求和近期聊天内容会交给所选服务处理。</small>
             <label class="rd-model-field">API 地址<input name="endpoint" type="url" placeholder="https://api.openai.com/v1" maxlength="1024" required></label>
-            <label class="rd-model-field">API 密钥<input name="apiKey" type="password" autocomplete="new-password" maxlength="4096" placeholder="输入 API 密钥"></label>
+            <div class="rd-model-field">
+              <span id="rd-assistant-key-label">API 密钥</span>
+              <div class="rd-assistant-key-row" data-assistant-key-saved hidden>
+                <span class="rd-assistant-key-mask"><span aria-hidden="true">••••••••</span><small>已保存</small></span>
+                <button type="button" data-assistant-key-replace>更换</button>
+              </div>
+              <div class="rd-assistant-key-row" data-assistant-key-edit>
+                <input name="apiKey" type="password" autocomplete="new-password" spellcheck="false" maxlength="4096" aria-labelledby="rd-assistant-key-label" placeholder="输入 API 密钥">
+                <button type="button" data-assistant-key-cancel hidden>取消</button>
+              </div>
+            </div>
             <div class="rd-assistant-model-row">
               <label class="rd-model-field">模型<select name="model" required disabled><option value="">请先获取模型</option></select></label>
               <button type="button" data-assistant-models>获取模型</button>

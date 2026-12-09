@@ -1,4 +1,4 @@
-const { app, ipcMain, safeStorage } = require('electron');
+const { app, clipboard, ipcMain, safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { reasoningParameters, readAssistantReply } = require('./assistant-reasoning.cjs');
@@ -105,23 +105,25 @@ function parseCaption(content) {
 }
 
 // Caption order and writing rules come from RD Flow 64's PROMPTING.md.
+function captionWritingRules(maxPromptChars) {
+  return [
+    'Write complete present-tense English sentences. Aim for 120–200 words when useful, with a hard limit of ' + maxPromptChars + ' characters including spaces.',
+    'Describe the main subject, its parts from top to bottom, pose or action and facing direction, viewpoint and framing, any visible surroundings, then outlines, shading, light direction and colors.',
+    'Keep the requested subject, action and viewpoint. Use concrete shapes, sizes, color names and positions. Add visible details without introducing unrelated objects. Omit generation settings.',
+    'Avoid medium labels, resolution, keyword lists, hedging and negative prompts. Express corrections through what should appear without naming unwanted objects.'
+  ];
+}
+
 function captionInstructions(context, previewLanguage, maxPromptChars) {
-  const background = context.silhouette
-    ? 'Keep the supplied silhouette. Describe details inside it and state that the background is transparent.'
-    : context.transparent
-      ? 'Use a transparent background. Show the whole subject with clear margins unless a close-up is requested.'
-      : 'Use an opaque background. Show the requested setting edge to edge or use a plain color for a standalone subject.';
   const output = previewLanguage
     ? 'Return exactly {"english":"<complete English caption>","preview":"<complete translation in the requested language>"}. Both fields are required. Translate the same caption into ' + JSON.stringify(previewLanguage) + '.'
     : 'Return exactly {"english":"<complete English caption>"}.';
   return [
     'Write an RD Flow 64 caption from the latest visual brief. Use earlier drafts as reference, and apply the latest changes.',
-    'Write plain English present-tense sentences. Describe the subject, its parts from top to bottom, pose and direction, viewpoint and framing, background, then outlines, shading, lighting and colors.',
-    'Describe only visible details. Use concrete colors and positions. Avoid extra objects, medium labels, tags, hedging and negative prompts.',
-    background,
+    ...captionWritingRules(maxPromptChars),
+    !context.silhouette && context.transparent && 'For an isolated subject, describe clear margins unless the brief requests a close-up or crop.',
     context.palette.length && 'Describe only these colors by name: ' + context.palette.map(color => '#' + color).join(', ') + '.',
     context.size < 64 && 'Keep shapes simple and readable without mentioning the dimensions.',
-    'Aim for 120–200 English words when appropriate, within ' + maxPromptChars + ' characters including spaces.',
     output
   ].filter(Boolean).join('\n');
 }
@@ -142,7 +144,20 @@ async function translatePreview({ endpoint, model }, apiKey, english, language, 
   return !result.interruption && result.content.length <= 6000 ? result.content : '';
 }
 
+function externalCaptionInstructions(maxPromptChars) {
+  return [
+    'Rewrite the idea above as a prompt for the RD Flow 64 image model. The idea may be written in any language.',
+    ...captionWritingRules(maxPromptChars),
+    'Return only the English prompt as a single plain-text paragraph, with no heading, explanation, quotation marks, or Markdown.'
+  ].join('\n');
+}
+
 function registerPromptAssistant(checkSender, maxPromptChars) {
+  ipcMain.handle('rd:copy-caption-instructions', event => {
+    checkSender(event);
+    clipboard.writeText(externalCaptionInstructions(maxPromptChars));
+  });
+
   const configFile = () => path.join(app.getPath('userData'), 'prompt-assistant.json');
   let savedConfig;
   let changing = false;

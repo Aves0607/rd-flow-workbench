@@ -4,6 +4,10 @@ function initPromptAssistant({ getContext, insertPrompt }) {
   const panel = document.querySelector('#rd-assistant-panel');
   const config = document.querySelector('.rd-assistant-config');
   const { endpoint, apiKey, model } = config.elements;
+  const savedKeyRow = config.querySelector('[data-assistant-key-saved]');
+  const keyEditor = config.querySelector('[data-assistant-key-edit]');
+  const replaceKey = config.querySelector('[data-assistant-key-replace]');
+  const cancelKey = config.querySelector('[data-assistant-key-cancel]');
   const fetchModels = config.querySelector('[data-assistant-models]');
   const modelStatus = config.querySelector('[data-assistant-model-status]');
   const verify = config.querySelector('[type=submit]');
@@ -29,6 +33,7 @@ function initPromptAssistant({ getContext, insertPrompt }) {
   let requestId = 0;
   let activeReply = null;
   let connection = {};
+  let keyReplacement = null;
   let checking = true;
   let waiting = false;
   let loadingModels = false;
@@ -49,12 +54,24 @@ function initPromptAssistant({ getContext, insertPrompt }) {
     element.hidden = false;
   }
 
+  function hasSavedKeyForEndpoint() {
+    return connection.hasKey && endpoint.value.trim() === connection.endpoint;
+  }
+
   function syncControls() {
+    const showSavedKey = hasSavedKeyForEndpoint() && !keyReplacement;
+    const needsNewKey = Boolean(keyReplacement) && !apiKey.value.trim();
+    savedKeyRow.hidden = !showSavedKey;
+    keyEditor.hidden = apiKey.disabled = showSavedKey;
+    apiKey.required = Boolean(keyReplacement);
+    attr(apiKey, 'placeholder', keyReplacement ? '输入新密钥' : '输入 API 密钥');
+    replaceKey.disabled = cancelKey.disabled = checking || waiting;
+    cancelKey.hidden = !keyReplacement;
     remove.disabled = checking || waiting;
-    fetchModels.disabled = checking || loadingModels || !endpoint.validity.valid;
+    fetchModels.disabled = checking || loadingModels || needsNewKey || !endpoint.validity.valid;
     text(fetchModels, loadingModels ? '获取中…' : catalogLoaded ? '刷新模型' : '获取模型');
     model.disabled = checking || loadingModels || !modelIds.length;
-    verify.disabled = checking || waiting || loadingModels || !model.value;
+    verify.disabled = checking || waiting || loadingModels || needsNewKey || !model.value;
     for (const field of config.querySelectorAll('input')) field.readOnly = checking;
     requestField.readOnly = waiting;
     send.disabled = checking || waiting || !connection.connected || !requestField.value.trim();
@@ -78,7 +95,7 @@ function initPromptAssistant({ getContext, insertPrompt }) {
     launcher.hidden = remove.hidden = !next.connected;
     endpoint.value = next.endpoint;
     apiKey.value = '';
-    attr(apiKey, 'placeholder', next.hasKey ? '已保存，留空沿用' : '输入 API 密钥');
+    keyReplacement = null;
     if (next.connected && modelIds.includes(next.model)) model.value = next.model;
     else {
       catalogLoaded = false;
@@ -90,7 +107,7 @@ function initPromptAssistant({ getContext, insertPrompt }) {
   }
 
   async function loadModels() {
-    if (checking || loadingModels || !endpoint.validity.valid) return;
+    if (fetchModels.disabled) return;
     const ticket = ++catalogRequest;
     const selected = model.value;
     loadingModels = true;
@@ -112,23 +129,59 @@ function initPromptAssistant({ getContext, insertPrompt }) {
     }
   }
 
-  for (const field of [endpoint, apiKey]) {
-    field.oninput = () => {
-      ++catalogRequest;
-      loadingModels = catalogLoaded = false;
-      showModels([]);
-      showStatus(modelStatus, '');
-      showStatus(connectionStatus, '');
-      syncControls();
-    };
-    field.onchange = () => {
-      if (apiKey.value.trim()) void loadModels();
-    };
+  function invalidateModelRequest() {
+    ++catalogRequest;
+    loadingModels = catalogLoaded = false;
+    showStatus(modelStatus, '');
+    showStatus(connectionStatus, '');
   }
+
+  endpoint.oninput = () => {
+    keyReplacement = null;
+    apiKey.value = '';
+    invalidateModelRequest();
+    const savedModel = endpoint.value.trim() === connection.endpoint ? connection.model : '';
+    showModels(savedModel ? [savedModel] : [], savedModel);
+    syncControls();
+  };
+  apiKey.oninput = () => {
+    invalidateModelRequest();
+    if (keyReplacement) showModels(keyReplacement.ids, keyReplacement.selected);
+    else showModels([]);
+    syncControls();
+  };
+  replaceKey.onclick = () => {
+    keyReplacement = { ids: modelIds, selected: model.value, loaded: catalogLoaded };
+    syncControls();
+    apiKey.focus();
+  };
+  function cancelKeyReplacement() {
+    const previous = keyReplacement;
+    if (!previous) return;
+    keyReplacement = null;
+    apiKey.value = '';
+    invalidateModelRequest();
+    catalogLoaded = previous.loaded;
+    showModels(previous.ids, previous.selected);
+    showStatus(connectionStatus, '已验证 · {model}', false, {model:connection.model});
+    syncControls();
+  }
+  cancelKey.onclick = () => {
+    cancelKeyReplacement();
+    replaceKey.focus();
+  };
+  config.closest('dialog').addEventListener('close', () => {
+    if (checking) return;
+    if (keyReplacement) cancelKeyReplacement();
+    else if (apiKey.value) {
+      apiKey.value = '';
+      apiKey.oninput();
+    }
+  });
   model.onchange = syncControls;
   fetchModels.onclick = loadModels;
   function loadSavedModels() {
-    if (!panel.hidden && connection.connected && !catalogLoaded &&
+    if (!panel.hidden && connection.connected && !catalogLoaded && !keyReplacement &&
         endpoint.value === connection.endpoint && !apiKey.value) void loadModels();
   }
   new MutationObserver(loadSavedModels).observe(panel, { attributeFilter: ['hidden'] });
