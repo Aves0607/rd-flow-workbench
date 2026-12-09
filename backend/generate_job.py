@@ -7,7 +7,11 @@ import time
 from datetime import datetime
 from uuid import uuid4
 from contextlib import contextmanager
-from runtime_device import DeviceUnavailable, activate_device, configure_environment
+from dataclasses import replace
+from runtime_device import DeviceUnavailable, activate_device, configure_environment, supports_native_bf16
+
+
+MIN_GPU_ENCODER_MEMORY = 10 * 1024 ** 3
 
 
 class JobInterrupted(Exception):
@@ -27,7 +31,7 @@ def check_cancel(cancelled):
         raise JobInterrupted()
 
 
-def load_pipeline(root, runtime, device_index=0):
+def load_pipeline(root, runtime, device_index=0, text_device="cpu"):
     configure_environment(root)
     import torch
     from huggingface_hub.errors import LocalEntryNotFoundError
@@ -50,6 +54,9 @@ def load_pipeline(root, runtime, device_index=0):
             return original(guess.cpu(), **kwargs)
         extract_on_cpu._workbench_original = original
         flow.extract_palette = extract_on_cpu
+    pipe.workbench_encoder_fallback = False
+    if text_device == "auto":
+        enable_gpu_encoder(pipe, root, torch, runtime, device_index)
     return pipe
 
 
@@ -67,6 +74,49 @@ def device_failure(error, runtime, phase):
         "miopen", "rocblas", "xpu", "sycl", "level_zero", "no kernel image", "no available kernel",
         "invalid device function", "torch not compiled", "not implemented for",
     ))
+
+
+def enable_gpu_encoder(pipe, root, torch, runtime, index):
+    family = runtime.split("-", 1)[0]
+    if family == "xpu":
+        backend = torch.xpu
+    elif family == "cuda" and supports_native_bf16(torch.cuda):
+        backend = torch.cuda
+    else:
+        return
+    if backend.get_device_properties(index).total_memory < MIN_GPU_ENCODER_MEMORY:
+        return
+
+    device = torch.device(pipe.placement.model_device)
+    try:
+        # The CPU loader memory-maps the weights before moving them to the GPU.
+        pipe.text.to(device)
+        backend.synchronize()
+    except (RuntimeError, OSError, MemoryError) as error:
+        if not device_failure(error, runtime, "load"):
+            raise
+    else:
+        pipe.text.device = device
+        pipe.placement = replace(pipe.placement, text_device=device.type)
+        # Finish GPU encoding before the pipeline starts its drawing timer.
+        def finish_encoding(_module, _inputs, _output):
+            backend.synchronize()
+        pipe.text.register_forward_hook(finish_encoding)
+        return
+    restore_cpu_encoder(pipe, root)
+
+
+def restore_cpu_encoder(pipe, root):
+    import torch
+    from rdflow.text import TextEncoder
+
+    pipe._prompts.clear()
+    pipe.text = None
+    backend = torch.xpu if pipe.placement.model_device == "xpu" else torch.cuda
+    backend.empty_cache()
+    pipe.text = TextEncoder("cpu", cache_dir=str(root / ".hf-cache" / "hub"))
+    pipe.placement = replace(pipe.placement, text_device="cpu")
+    pipe.workbench_encoder_fallback = True
 
 
 def canvas_bounds(size):
@@ -169,7 +219,8 @@ def generate(root, pipe, options, started, cpu_start, load_seconds, reused, prog
                   cpu_s=round(time.process_time() - cpu_start, 2), device=family.upper(),
                   device_name=pipe.workbench_device_name,
                   precision=precision, load_s=round(load_seconds, 2), model_reused=reused,
-                  prompt_tokens=token_count)
+                  prompt_tokens=token_count, text_device=pipe.placement.text_device,
+                  text_fallback=pipe.workbench_encoder_fallback)
     results = []
     save_errors = []
     for index, (seed, image) in enumerate(zip(pipe.timings["seeds"], images), start=1):
@@ -217,6 +268,7 @@ def main():
             write_message("PROGRESS", dict(phase=phase, **details))
 
     pipe = None
+    loaded_text_device = None
     for line in requests:
         phase = None
         started = time.perf_counter()
@@ -225,18 +277,35 @@ def main():
         cancel_file = options.pop("_cancelFile", None) if serve else None
         cancelled = Path(cancel_file) if cancel_file else None
         requested_runtime = options.get("runtime", "cpu")
+        requested_text_device = options.get("textDevice", "cpu")
         if serve and requested_runtime != runtime:
             raise ValueError("运行配置与当前生成进程不一致。")
-        reused = pipe is not None
+        reused = pipe is not None and loaded_text_device == requested_text_device
         load_seconds = 0
         try:
             check_cancel(cancelled)
             if not reused:
                 progress("load")
-                pipe = load_pipeline(root, requested_runtime, device_index)
+                pipe = None
+                pipe = load_pipeline(root, requested_runtime, device_index, requested_text_device)
+                loaded_text_device = requested_text_device
                 load_seconds = time.perf_counter() - started
             check_cancel(cancelled)
-            result = generate(root, pipe, options, started, cpu_start, load_seconds, reused, progress, cancelled)
+            try:
+                result = generate(root, pipe, options, started, cpu_start, load_seconds, reused, progress, cancelled)
+            except (RuntimeError, OSError, MemoryError) as error:
+                if pipe.placement.text_device == "cpu" or not device_failure(error, requested_runtime, phase):
+                    raise
+                retry_on_cpu = True
+            else:
+                retry_on_cpu = False
+            if retry_on_cpu:
+                check_cancel(cancelled)
+                progress("load")
+                fallback_start = time.perf_counter()
+                restore_cpu_encoder(pipe, root)
+                load_seconds += time.perf_counter() - fallback_start
+                result = generate(root, pipe, options, started, cpu_start, load_seconds, False, progress, cancelled)
         except (PromptTooLong, JobInterrupted) as error:
             if not serve:
                 raise
