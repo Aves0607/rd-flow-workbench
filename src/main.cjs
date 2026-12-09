@@ -111,9 +111,9 @@ function startWorker({ python, runtime, index }) {
 
 function validateOptions(options, promptLimit = maxPromptChars) {
   const { prompt, batch, seed, steps, guidance, transparent, palette, silhouette = null, canvasSize = 64,
-    model = 'rd-flow-64', textEncoder = 'qwen3-vl-4b', runtime = 'cpu' } = options;
+    model = 'rd-flow-64', textEncoder = 'qwen3-vl-4b', textDevice = 'cpu', runtime = 'cpu' } = options;
   if (model !== 'rd-flow-64' || textEncoder !== 'qwen3-vl-4b' ||
-      !modes.includes(runtime)) throw new Error('模型、文本编码器或运行配置无效。');
+      !['auto', 'cpu'].includes(textDevice) || !modes.includes(runtime)) throw new Error('模型、文本编码器或运行配置无效。');
   if (![16, 32, 64].includes(canvasSize)) throw new Error('画布尺寸必须为 16、32 或 64。');
   if (silhouette !== null && (canvasSize !== 64 || typeof silhouette !== 'string' || silhouette.length !== 4096 ||
       /[^01]/.test(silhouette) || !silhouette.includes('1') || !transparent)) throw new Error('剪影必须包含有效的 64 × 64 前景。');
@@ -126,7 +126,7 @@ function validateOptions(options, promptLimit = maxPromptChars) {
     throw new Error('生成参数无效，请检查提示词、种子和色板。');
   }
   return { prompt, batch, seed, steps, guidance, transparent, palette, silhouette, canvasSize,
-    model, textEncoder, runtime };
+    model, textEncoder, textDevice, runtime };
 }
 
 function runWorker(candidate, options, cancelFile) {

@@ -232,10 +232,27 @@ canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
 [data-result-title] {overflow-wrap:anywhere}
 .rd-time {text-align:right}
 .rd-time strong {font-size:18px;font-weight:600}
-.rd-history-rail {--history-preview-size:48px;display:flex;gap:8px;align-items:center;min-width:0}
-.rd-history-rail>[data-history] {flex:none;height:calc(var(--history-preview-size) + 8px)}
-.rd-results {flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;flex-wrap:nowrap;padding:3px}
-.rd-results button {flex:none;padding:3px}
+.rd-history-rail {--history-preview-size:48px;display:flex;gap:8px;align-items:flex-start;min-width:0}
+.rd-history-rail>[data-history] {flex:none;height:calc(var(--history-preview-size) + 8px);margin-block-start:3px}
+.rd-results {flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;flex-wrap:nowrap;padding:3px;scrollbar-width:auto}
+.rd-results::-webkit-scrollbar {display:block;height:5px}
+.rd-results::-webkit-scrollbar-track {background:transparent}
+.rd-results::-webkit-scrollbar-thumb {background:var(--line);border-radius:8px}
+.rd-results::-webkit-scrollbar-thumb:hover {background:var(--muted)}
+.rd-results::-webkit-scrollbar-button {display:none;width:0;height:0}
+.rd-rail-item {position:relative;flex:none}
+.rd-rail-item>[data-rail-key] {padding:3px}
+.rd-rail-menu {
+  position:absolute;inset:3px 3px auto auto;z-index:1;
+  width:22px;height:20px;min-height:20px;padding:0;border-radius:5px;
+  color:var(--ink);background:var(--paper);font-size:17px;font-weight:650;line-height:1;
+  opacity:0;pointer-events:none
+}
+.rd-rail-item:is(:hover,:has(:focus-visible)) .rd-rail-menu,
+.rd-rail-menu[aria-expanded=true] {opacity:1;pointer-events:auto}
+@media (hover:none) {
+  .rd-rail-menu {opacity:1;pointer-events:auto}
+}
 .rd-results img {width:var(--history-preview-size);height:var(--history-preview-size);image-rendering:pixelated}
 .rd-export-tools label {font-size:12px;color:var(--muted)}
 select.rd-size {height:32px;min-height:32px;width:auto;color:var(--ink);background:var(--paper)}

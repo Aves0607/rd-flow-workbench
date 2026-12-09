@@ -63,13 +63,16 @@
     const modelSaved = readSettings(modelKey);
     const fields = [...dialog.querySelectorAll('#rd-model-panel select')];
     const runtime = dialog.querySelector('[name=runtime]');
+    const textDevice = dialog.querySelector('[name=textDevice]');
     const note = dialog.querySelector('#rd-runtime-note');
     const probe = dialog.querySelector('[data-probe-runtimes]');
     const probeResult = dialog.querySelector('[data-probe-result]');
     const runtimeLabels = { cpu: 'CPU', cuda: 'NVIDIA CUDA', xpu: 'Intel XPU', rocm: 'AMD ROCm' };
     function updateRuntimeNote() {
+      textDevice.disabled = runtime.value === 'cpu';
       if (runtime.value === 'cpu') text(note, '提示词编码和绘图均使用 CPU。');
-      else if (runtime.value === 'auto') text(note, '优先使用可用的 GPU 绘图。GPU 不可用时会回退到 CPU。');
+      else if (textDevice.value === 'auto') text(note, '符合条件时使用 GPU 编码，首次加载可能较慢。');
+      else if (runtime.value === 'auto') text(note, '提示词使用 CPU 编码。绘图优先使用可用的 GPU。');
       else text(note, '提示词使用 CPU 编码，绘图使用 {device}。', {device:runtimeLabels[runtime.value.split('-')[0]]});
     }
     function applyRuntimeAvailability(isAvailable) {

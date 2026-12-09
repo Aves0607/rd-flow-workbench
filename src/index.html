@@ -180,7 +180,7 @@
       </section>
     </div>
   </dialog>
-  <div class="rd-context-menu" popover="manual" role="menu" aria-label="历史图片操作">
+  <div id="rd-history-context" class="rd-context-menu" popover="manual" role="menu" aria-label="历史图片操作">
     <button type="button" role="menuitem" data-context-load>载入生成参数</button>
     <button type="button" role="menuitem" data-context-silhouette>使用剪影</button>
     <button type="button" role="menuitem" data-context-favorite>收藏</button>
@@ -280,7 +280,11 @@
               <option value="rocm-fp32">AMD ROCm · FP32</option>
             </optgroup>
           </select></label>
-          <small id="rd-runtime-note">自动优先使用可用的 GPU 绘图。提示词由 CPU 编码。</small>
+          <label class="rd-model-field">提示词编码设备<select name="textDevice" aria-describedby="rd-runtime-note">
+            <option value="auto" selected>自动 · 优先使用 GPU</option>
+            <option value="cpu">CPU</option>
+          </select></label>
+          <small id="rd-runtime-note">符合条件时使用 GPU 编码，首次加载可能较慢。</small>
           <div class="rd-runtime-detection">
             <button type="button" data-probe-runtimes>检测运行环境</button>
             <small class="rd-runtime-report" data-probe-result role="status" hidden></small>

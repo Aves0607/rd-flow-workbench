@@ -561,7 +561,8 @@
     get("[data-result-seed]").textContent=job?.images[job.index].seed ?? "";
     text(get("[data-time]"), reviewed || !timing ? "" : "{seconds} 秒",
       {seconds:timing && (timing.prompt_s+timing.draw_s).toFixed(2)});
-    const device = timing ? ({ CPU:"CPU", CUDA:"NVIDIA CUDA", XPU:"Intel XPU", ROCM:"AMD ROCm" }[timing.device] || timing.device)
+    const deviceLabels = { CPU:"CPU", CUDA:"NVIDIA CUDA", XPU:"Intel XPU", ROCM:"AMD ROCm" };
+    const device = timing ? (deviceLabels[timing.device] || timing.device)
       + (timing.precision ? " " + timing.precision : "") : "";
     text(get("[data-device]"), reviewed || !timing ? "" : "{device} 推理 · {n} 张", {device,n:job?.images.length});
     const time=get(".rd-time");
@@ -570,7 +571,9 @@
         const loading = timing.model_reused ? t("复用已加载模型") : t("加载 {seconds} 秒", {seconds:timing.load_s});
         const details = t("提示词 {prompt} 秒 · 绘制 {draw} 秒 · {loading} · 总计 {total} 秒",
           {prompt:timing.prompt_s,draw:timing.draw_s,loading,total:timing.elapsed_s});
-        return {details:details + (timing.device_name ? " · " + timing.device_name : "")};
+        const encoder = deviceLabels[timing.text_device?.toUpperCase()];
+        return {details:[details, encoder && t("编码设备 {device}", {device:encoder}),
+          timing.text_fallback && t("GPU 编码不可用，已改用 CPU"), timing.device_name].filter(Boolean).join(" · ")};
       });
       time.tabIndex=0;
     } else {delete time.dataset.tooltip;time.removeAttribute("tabindex");}
@@ -628,7 +631,6 @@
     prompts.shape=job.prompt;
     form.elements.batch.value=String(job.batch);
     seedInput.value=String(item.seed);
-    seedMode.value="fixed";
     activateMode("shape");
     applySilhouette(mask);
     choose(job.paletteSelection);
@@ -680,6 +682,7 @@
   }
   function hideContextMenu() {
     if (contextMenu.matches(":popover-open")) contextMenu.hidePopover();
+    if (contextTrigger?.hasAttribute("data-rail-more")) contextTrigger.setAttribute("aria-expanded", "false");
     contextName = null;
     contextTrigger = null;
   }
@@ -688,18 +691,26 @@
     hideContextMenu();
     contextTrigger = trigger;
     contextName = trigger.dataset.name;
+    if (trigger.hasAttribute("data-rail-more")) trigger.setAttribute("aria-expanded", "true");
     const favorite = favorites.has(contextName);
     text(contextFavorite, favorite ? "取消收藏" : "收藏");
     contextDelete.disabled = favorite;
     text(contextDelete, favorite ? "已收藏，无法删除" : "删除图片");
     (history.open ? history : root).append(contextMenu);
     contextMenu.showPopover();
+    if (x === undefined) {
+      const anchor = trigger.getBoundingClientRect();
+      x = anchor.right - contextMenu.offsetWidth;
+      y = anchor.bottom + 5;
+      if (y + contextMenu.offsetHeight > innerHeight - 8) y = anchor.top - contextMenu.offsetHeight - 5;
+    }
     contextMenu.style.left = Math.max(8, Math.min(x, innerWidth - contextMenu.offsetWidth - 8)) + "px";
     contextMenu.style.top = Math.max(8, Math.min(y, innerHeight - contextMenu.offsetHeight - 8)) + "px";
     contextLoad.focus();
   }
   document.addEventListener("pointerdown", event => {
-    if(contextName && !contextMenu.contains(event.target)) hideContextMenu();
+    if(contextName && !contextMenu.contains(event.target) &&
+      !(contextTrigger?.hasAttribute("data-rail-more") && contextTrigger.contains(event.target))) hideContextMenu();
   });
   document.addEventListener("keydown", event => {
     if (!contextName) return;
@@ -781,17 +792,33 @@
       const index=liveNames.get(name);
       entries.push({key:"file:"+name,name,index,item:index===undefined ? null : live.images[index]});
     }
-    const previous = new Map(Array.from(rail.children,button=>[button.dataset.railKey,button]));
+    const previous = new Map(Array.from(rail.children,tile=>[tile.firstElementChild.dataset.railKey,tile]));
     const nextEntries = new Map();
     let cursor=rail.firstElementChild;
     for(const entry of entries) {
-      let button=previous.get(entry.key);
-      if(button) previous.delete(entry.key);
+      let tile=previous.get(entry.key);
+      if(tile) previous.delete(entry.key);
       else {
-        button=document.createElement("button");
+        tile=document.createElement("div");
+        tile.className="rd-rail-item";
+        const button=document.createElement("button");
         button.type="button";
         button.dataset.railKey=entry.key;
         const img=new Image();img.alt="";button.append(img);
+        const more=document.createElement("button");
+        more.type="button";
+        more.className="rd-rail-menu";
+        more.setAttribute("data-rail-more","");
+        more.setAttribute("aria-haspopup","menu");
+        more.setAttribute("aria-controls","rd-history-context");
+        more.setAttribute("aria-expanded","false");
+        attr(more,"aria-label","历史图片操作");
+        more.textContent="⋯";
+        more.onclick=()=>{
+          if(contextTrigger===more) hideContextMenu();
+          else openContextMenu(more);
+        };
+        tile.append(button,more);
         button.onclick=async()=>{
           const current=railEntries.get(button.dataset.railKey);
           if(!current) return;
@@ -811,11 +838,15 @@
           }catch(err){localizeError(status, err);}
         };
       }
-      if(button!==cursor) rail.insertBefore(button,cursor);
-      cursor=button.nextElementSibling;
-      button.dataset.railKey=entry.key;
-      if(entry.name) button.dataset.name=entry.name;
-      else delete button.dataset.name;
+      if(tile!==cursor) rail.insertBefore(tile,cursor);
+      cursor=tile.nextElementSibling;
+      const [button,more]=tile.children;
+      more.hidden=!entry.name;
+      if(entry.name) button.dataset.name=more.dataset.name=entry.name;
+      else {
+        delete button.dataset.name;
+        delete more.dataset.name;
+      }
       const item=entry.item;
       const seed = item?.seed ?? entry.name?.split("-").pop().replace(".png","");
       attr(button, "aria-label", "{label}{favorite}", () => ({
@@ -835,15 +866,10 @@
       }
       nextEntries.set(entry.key,entry);
     }
-    while(cursor) {
-      const next=cursor.nextElementSibling;
-      visible.unobserve(cursor);
-      cursor.remove();
-      cursor=next;
-    }
-    for(const button of previous.values()) {
-      visible.unobserve(button);
-      button.remove();
+    for(const tile of previous.values()) {
+      if (tile.contains(contextTrigger)) hideContextMenu();
+      visible.unobserve(tile.firstElementChild);
+      tile.remove();
     }
     railEntries=nextEntries;
     updateRailSelection();
@@ -855,6 +881,9 @@
     openContextMenu(tile, event.clientX, event.clientY);
   }
   rail.addEventListener("contextmenu", onHistoryContext);
+  rail.addEventListener("scroll", () => {
+    if(rail.contains(contextTrigger)) hideContextMenu();
+  });
   historyList.addEventListener("contextmenu", onHistoryContext);
   async function refreshHistory() {
     const request = ++historyRefresh;
@@ -1101,7 +1130,6 @@
     form.elements.canvasSize.value = String(canvasSize);
     form.elements.transparent.checked = transparent;
     seedInput.value = String(seed);
-    seedMode.value = "fixed";
     choose(palette ? { name:"来自 PNG", colors:palette } : null);
     const runtimeField = get(".rd-settings [name=runtime]");
     const available = Array.from(runtimeField.options).some(option => option.value === runtime && !option.disabled);
@@ -1315,6 +1343,7 @@
     const paletteSelection = selected;
     const options = {prompt, batch, seed:start, steps:form.elements.steps.valueAsNumber,
       model:get(".rd-settings [name=model]").value, textEncoder:get(".rd-settings [name=textEncoder]").value,
+      textDevice:get(".rd-settings [name=textDevice]").value,
       runtime:get(".rd-settings [name=runtime]").value,
       canvasSize:shapeMode ? 64 : Number(form.elements.canvasSize.value),
       guidance:form.elements.guidance.valueAsNumber, transparent:shapeMode || form.elements.transparent.checked, silhouette:shapeMode ? shape.join("") : null,
@@ -1374,10 +1403,10 @@
     finally { clearInterval(timer); busy=false; syncTools(); }
   };
   const stage=get(".rd-stage"),sheet=get(".rd-sheet"),scale=get(".rd-scale");
-  const upperTools = get(".rd-canvas-top");
-  const viewTools = get(".rd-toolbar");
   let zoom=6,x=0,y=0,drag;
   let fitView = true;
+  const fitZoom = () => Math.max(1, Math.min(stage.clientWidth, stage.clientHeight) / canvas.width);
+  const maxViewZoom = () => Math.max(32, fitZoom() * 2);
   function draw(){
     const displaySize=canvas.width*zoom;
     const w=stage.clientWidth/2+displaySize/2-24,h=stage.clientHeight/2+displaySize/2-24;
@@ -1385,11 +1414,11 @@
     sheet.style.width=sheet.style.height=displaySize+"px";
     sheet.style.transform="translate(-50%,-50%) translate("+x+"px,"+y+"px)";
     scale.textContent=Number(zoom.toFixed(1))+"×";
-    get("[data-minus]").disabled=zoom<=1;get("[data-plus]").disabled=zoom>=32;
+    get("[data-minus]").disabled=zoom<=1;get("[data-plus]").disabled=zoom>=maxViewZoom();
   }
   function zoomAt(next,px=0,py=0){
     fitView = false;
-    const bounded=Math.max(1,Math.min(32,next));
+    const bounded=Math.max(1,Math.min(Math.max(zoom, maxViewZoom()),next));
     const ratio=bounded/zoom;
     x=px-(px-x)*ratio;y=py-(py-y)*ratio;zoom=bounded;draw();
   }
@@ -1495,24 +1524,14 @@
     drag = null;
     stage.classList.remove("panning");
   };
-  function visibleCanvasArea() {
-    const padding = 8;
-    const top = upperTools.offsetHeight ? upperTools.offsetTop + upperTools.offsetHeight + padding : padding;
-    const bottom = viewTools.offsetTop - padding;
-    return {
-      size: Math.min(stage.clientWidth - 2 * padding, bottom - top),
-      centerY: (top + bottom - stage.clientHeight) / 2
-    };
-  }
   function reset(){
-    const area = visibleCanvasArea();
     fitView = true;
-    zoom=Math.max(1,Math.min(32,area.size/canvas.width));
-    x=0;y=area.centerY;draw();
+    zoom=fitZoom();
+    x=0;y=0;draw();
   }
   get("[data-native]").onclick=()=>{
     fitView=false;
-    zoom=1;x=0;y=visibleCanvasArea().centerY;draw();
+    zoom=1;x=0;y=0;draw();
   };
   stage.ondblclick=()=>{if(!shapeMode || layer==="color")reset();};get("[data-reset]").onclick=reset;
   get("[data-minus]").onclick=()=>zoomAt(zoom/1.5);
@@ -1542,7 +1561,7 @@
     if (fitView) reset();
     else draw();
   });
-  for (const element of [stage, upperTools, viewTools]) canvasResize.observe(element);
+  canvasResize.observe(stage);
   if (window.rdFlow) initPromptAssistant({
     getContext: () => ({
       transparent: shapeMode || form.elements.transparent.checked,
