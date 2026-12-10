@@ -368,7 +368,7 @@ async function inspectPng(file) {
     if (chunk[header] === 0 && chunk[header + 1] === 0 && keywordEnd >= 0 && keywordEnd < end) {
       try {
         const saved = JSON.parse(chunk.toString('utf8', keywordEnd + 1, end));
-        parameters = validateOptions({ ...saved, batch: 1 }, 8192);
+        parameters = validateOptions({ palette: null, ...saved, batch: 1 }, 8192);
       }
       catch { /* Invalid or unsupported metadata can still be viewed as an image. */ }
     }

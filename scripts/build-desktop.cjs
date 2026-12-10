@@ -51,7 +51,7 @@ for (const item of ['src', 'backend', 'assets/icons/rd-icon.png', 'LICENSE', 'TH
 }
 fs.copyFileSync(path.join(source, 'LICENSE'), path.join(output, 'WORKBENCH-LICENSE.txt'));
 for (const item of [
-  'Install RD Flow Runtime.cmd', 'scripts/install-runtime.ps1', 'README.md',
+  'Install RD Flow Runtime.cmd', 'scripts/install-runtime.ps1', 'README.md', 'README.zh-CN.md',
   'THIRD_PARTY_NOTICES.md', 'docs/rd-flow-mit.txt', 'docs/windows-runtime.md'
 ]) {
   const destination = path.join(output, item);

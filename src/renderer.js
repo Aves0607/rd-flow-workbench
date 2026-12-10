@@ -1,9 +1,25 @@
 
 (() => {
   const { initialize, t, text, attr, error: localizeError, errorMessage } = window.rdI18n;
-  initialize();
   const root = document.getElementById("rd-desk");
   const get = selector => root.querySelector(selector);
+  const paletteDockContent = get("#rd-palette-dock-content");
+  for (const dock of root.querySelectorAll(".rd-image-palette")) {
+    dock.append(paletteDockContent.content.cloneNode(true));
+  }
+  get(".rd-temporary-palette").append(paletteDockContent.content.querySelector("button").cloneNode(true));
+  initialize();
+  const viewArrows = {ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]};
+  function bindWheelZoom(view, zoomBy) {
+    view.addEventListener("wheel", event => {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      const rect = view.getBoundingClientRect();
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1);
+      const factor = Math.exp(-Math.max(-160, Math.min(160, delta)) * .0025);
+      zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
+    }, {passive:false});
+  }
   const form = get("form");
   const guide = get(".rd-guide");
   const copyGuideStatus = guide.querySelector("[data-guide-copy-status]");
@@ -53,12 +69,15 @@
     palette.colors.every(color => typeof color === "string" && /^[\da-f]{6}$/.test(color))) : [];
   let recentPaletteKeys = Array.isArray(paletteStore?.recent)
     ? [...new Set(paletteStore.recent.filter(key => typeof key === "string"))].slice(0, 4) : [];
-  const recentPaletteGrid = get(".rd-pins");
-  const imagePaletteDock = get(".rd-image-palette");
-  const imageSwatches = get(".rd-image-swatches");
-  const saveImagePalette = get("[data-image-palette-save]");
+  const recentPaletteGrid = get(".rd-recent-palettes");
   const sampledPalettes = new WeakMap();
-  let displayedPalette = null;
+  const imagePaletteDock = bindPaletteDock(get("[data-canvas-palette]"), status);
+  const historyPaletteStatus = get("[data-history-palette-status]");
+  const historyImagePaletteDock = bindPaletteDock(get("[data-history-image-palette]"), historyPaletteStatus);
+  const temporaryPaletteDock = bindPaletteDock(get(".rd-temporary-palette"), status, palette => choose(palette));
+  const historyGeneratedPalette = get(".rd-history-generated-palette");
+  const historyGeneratedSwatches = historyGeneratedPalette.querySelector(".rd-image-swatches");
+  bindPaletteScroll(historyGeneratedSwatches);
   let selected = null;
   const canvas = get("canvas");
   const previewContext = canvas.getContext("2d");
@@ -278,7 +297,8 @@
     } else ctx.clearRect(0,0,size,size);
     previewContext.putImageData(checker,0,0);
     previewContext.drawImage(artwork,0,0);
-    showImagePalette(editing ? null : job?.images[job.index]);
+    const item = editing ? null : job?.images[job.index];
+    imagePaletteDock.render(item ? sampleImagePalette(item.bitmap) : null, item?.seed);
     const count=shape.reduce((sum,v)=>sum+v,0);
     get("[data-export]").disabled=editing ? !count : !job;
     get(".rd-size").disabled=get("[data-export]").disabled;
@@ -369,71 +389,112 @@
     return element;
   }
 
-  function syncImagePaletteSave() {
-    const saved = displayedPalette && Boolean(findPalette(displayedPalette.key));
-    const tooMany = displayedPalette?.colors.length > maxPaletteColors;
-    saveImagePalette.disabled = !displayedPalette || saved || tooMany;
-    saveImagePalette.toggleAttribute("data-saved", saved);
-    const title = saved ? "已在色板库"
-      : tooMany ? "色板库最多支持 256 色" : "保存到色板库";
-    attr(saveImagePalette, "data-tooltip", title);
-    attr(saveImagePalette, "aria-label", title);
-    saveImagePalette.querySelector("[data-palette-save-icon]").hidden = saved;
-    saveImagePalette.querySelector("[data-palette-saved-icon]").hidden = !saved;
+  function sampleImagePalette(image) {
+    const source = image.currentSrc || image.src;
+    const cached = sampledPalettes.get(image);
+    if (cached?.source === source) return cached.colors;
+    const sample = document.createElement("canvas");
+    const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+    sample.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    sample.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const sampleContext = sample.getContext("2d");
+    sampleContext.imageSmoothingEnabled = false;
+    sampleContext.drawImage(image, 0, 0, sample.width, sample.height);
+    const rgba = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+    const occurrences = new Map();
+    for (let offset = 0; offset < rgba.length; offset += 4) {
+      if (!rgba[offset + 3]) continue;
+      const rgb = (rgba[offset] << 16) | (rgba[offset + 1] << 8) | rgba[offset + 2];
+      occurrences.set(rgb, (occurrences.get(rgb) || 0) + 1);
+    }
+    const colors = [...occurrences].sort(([rgbA, countA], [rgbB, countB]) => countB - countA || rgbA - rgbB)
+      .slice(0, maxPaletteColors).map(([rgb]) => rgb.toString(16).padStart(6, "0"));
+    sampledPalettes.set(image, {source, colors});
+    return colors;
   }
 
-  function showImagePalette(item) {
-    if (!item) {
-      displayedPalette = null;
-      imagePaletteDock.hidden = true;
-      return;
-    }
-    let palette = sampledPalettes.get(item.bitmap);
-    if (!palette) {
-      const rgba = ctx.getImageData(0, 0, artwork.width, artwork.height).data;
-      const occurrences = new Map();
-      for (let offset = 0; offset < rgba.length; offset += 4) {
-        if (!rgba[offset + 3]) continue;
-        const rgb = (rgba[offset] << 16) | (rgba[offset + 1] << 8) | rgba[offset + 2];
-        occurrences.set(rgb, (occurrences.get(rgb) || 0) + 1);
-      }
-      const colors = [...occurrences].sort(([rgbA, countA],[rgbB, countB]) =>
-        countB - countA || rgbA - rgbB).map(([rgb]) => rgb.toString(16).padStart(6, "0"));
-      palette = { colors, key: paletteKey(colors), seed: item.seed };
-      sampledPalettes.set(item.bitmap, palette);
-    }
-    if (palette === displayedPalette) return;
-    displayedPalette = palette;
-    imagePaletteDock.hidden = !palette.colors.length;
+  function recordedPalette(parameters) {
+    return [...new Set((parameters?.palette ?? []).map(color => color.toLowerCase()))];
+  }
+
+  function historyPaletteFor(parameters, image) {
+    const recorded = recordedPalette(parameters);
+    const colors = recorded.length ? recorded : image ? sampleImagePalette(image) : [];
+    if (!colors.length) return null;
+    return {
+      name: recorded.length ? "原图色板" : "图片色板",
+      colors,
+      seed: parameters?.seed,
+      temporary: true
+    };
+  }
+
+  function renderPaletteStrip(container, colors) {
     const strip = document.createDocumentFragment();
-    for (const hex of palette.colors) {
+    for (const hex of colors) {
       const color = swatch(hex);
       color.dataset.tooltip = "#" + hex.toUpperCase();
       strip.append(color);
     }
-    imageSwatches.replaceChildren(strip);
-    imageSwatches.scrollLeft = 0;
-    text(get("[data-image-color-count]"), "{n} 色", {n:palette.colors.length});
-    syncImagePaletteSave();
+    container.replaceChildren(strip);
+    container.scrollLeft = 0;
   }
 
-  saveImagePalette.onclick = () => {
-    if (saveImagePalette.disabled || !displayedPalette) return;
-    const { seed, colors } = displayedPalette;
-    try {
-      const palette = addLibraryPalette(seed == null ? "图片色板" : "图片色板 · " + seed, colors);
-      syncImagePaletteSave();
-      text(status, "已保存到色板库：{name}。", () => ({name:paletteName(palette.name)}));
-    } catch (error) {
-      localizeError(status, error);
+  function bindPaletteScroll(swatches) {
+    swatches.addEventListener("wheel", event => {
+      if (event.ctrlKey || swatches.scrollWidth <= swatches.clientWidth) return;
+      event.preventDefault();
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      swatches.scrollLeft += delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? swatches.clientWidth : 1);
+    }, {passive:false});
+  }
+
+  function bindPaletteDock(dock, feedback, onSave) {
+    const swatches = dock.querySelector(".rd-image-swatches,.rd-strip");
+    const save = dock.querySelector("[data-image-palette-save]");
+    let colors, seed;
+    function syncSave() {
+      const saved = Boolean(colors?.length && findPalette(paletteKey(colors)));
+      save.disabled = !colors?.length || saved;
+      save.toggleAttribute("data-saved", saved);
+      const label = saved ? "已在色板库" : "保存到色板库";
+      attr(save, "data-tooltip", label);
+      attr(save, "aria-label", label);
+      save.querySelector("[data-palette-save-icon]").hidden = saved;
+      save.querySelector("[data-palette-saved-icon]").hidden = !saved;
     }
-  };
-  imageSwatches.addEventListener("wheel", event => {
-    if (event.ctrlKey || imageSwatches.scrollWidth <= imageSwatches.clientWidth) return;
-    event.preventDefault();
-    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    imageSwatches.scrollLeft += delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? imageSwatches.clientWidth : 1);
-  }, { passive: false });
+    save.onclick = () => {
+      if (save.disabled) return;
+      try {
+        const palette = addLibraryPalette(seed == null ? "图片色板" : "图片色板 · " + seed, colors);
+        onSave?.(palette);
+        syncPaletteSaves();
+        feedback.classList.remove("rd-error");
+        text(feedback, "已保存到色板库：{name}。", () => ({name:paletteName(palette.name)}));
+      } catch (error) {
+        feedback.classList.toggle("rd-error", feedback !== status);
+        localizeError(feedback, error);
+      }
+    };
+    if (swatches.classList.contains("rd-image-swatches")) bindPaletteScroll(swatches);
+    return {
+      syncSave,
+      render(next, nextSeed) {
+        if (next === colors && nextSeed === seed) return;
+        colors = next;
+        seed = nextSeed;
+        dock.hidden = !colors?.length;
+        if (dock.hidden) return;
+        renderPaletteStrip(swatches, colors);
+        text(dock.querySelector("[data-image-color-count]"), "{n} 色", {n:colors.length});
+        syncSave();
+      }
+    };
+  }
+
+  function syncPaletteSaves() {
+    for (const dock of [imagePaletteDock, historyImagePaletteDock, temporaryPaletteDock]) dock.syncSave();
+  }
 
   function showRecentPalettes() {
     const recent = recentPaletteKeys.map(findPalette).filter(Boolean);
@@ -447,22 +508,23 @@
       cursor = button.nextElementSibling;
     }
     for (const button of old.values()) button.remove();
-    recentPaletteGrid.hidden = !recent.length;
-    text(get(".rd-selection"), recent.length ? "" : "最近使用的色板会显示在这里。");
+    recentPaletteGrid.parentElement.hidden = !recent.length && !selected?.temporary;
+    text(get(".rd-selection"), recent.length || selected?.temporary ? "" : "最近使用的色板会显示在这里。");
   }
 
   function choose(palette) {
     selected = palette;
     const key = palette && paletteKey(palette.colors);
-    if (palette) {
+    if (palette && !palette.temporary) {
       try {
         selected = addLibraryPalette(palette.name, palette.colors);
         recentPaletteKeys = [key, ...recentPaletteKeys.filter(item => item !== key)].slice(0, 4);
         savePaletteStore();
       } catch {}
-      showRecentPalettes();
-      syncImagePaletteSave();
     }
+    temporaryPaletteDock.render(selected?.temporary ? selected.colors : null, selected?.seed);
+    showRecentPalettes();
+    syncPaletteSaves();
     for (const button of root.querySelectorAll("[data-palette]")) {
       button.setAttribute("aria-pressed",String(button.dataset.palette === key));
     }
@@ -637,8 +699,95 @@
     text(status, "已转为剪影。可编辑轮廓和生成设置，再点击生成。");
   };
   const history = get(".rd-history");
+  const historyScroll = get(".rd-history-scroll");
   const historyList = get(".rd-history-list");
-  const historyImage = history.querySelector("img");
+  const gallerySize = get("[data-gallery-size]");
+  const gallerySizeKey = "rd-flow-gallery-preview-size";
+  try {
+    const savedSize = localStorage.getItem(gallerySizeKey);
+    if ([...gallerySize.options].some(option => option.value === savedSize)) gallerySize.value = savedSize;
+  } catch {}
+  historyList.dataset.previewSize = gallerySize.value;
+  gallerySize.onchange = () => {
+    historyList.dataset.previewSize = gallerySize.value;
+    try { localStorage.setItem(gallerySizeKey, gallerySize.value); } catch {}
+  };
+  const historyStage = get(".rd-history-stage");
+  const historyImage = historyStage.querySelector("img");
+  const historyReset = get("[data-history-reset]");
+  const historyCopy = get(".rd-history-copy");
+  const historyView = {zoom:1, x:0, y:0, fit:true};
+  let historyPan;
+  const historyFit = () => Math.min(historyStage.clientWidth / historyImage.naturalWidth,
+    historyStage.clientHeight / historyImage.naturalHeight);
+  function drawHistoryPreview() {
+    if (historyImage.hidden || !historyStage.clientWidth || !historyStage.clientHeight) return;
+    if (historyView.fit) historyView.zoom = historyFit();
+    const width = historyImage.naturalWidth * historyView.zoom;
+    const height = historyImage.naturalHeight * historyView.zoom;
+    const boundX = Math.max(0, (historyStage.clientWidth + width) / 2 - 24);
+    const boundY = Math.max(0, (historyStage.clientHeight + height) / 2 - 24);
+    historyView.x = Math.min(boundX, Math.max(-boundX, historyView.x));
+    historyView.y = Math.min(boundY, Math.max(-boundY, historyView.y));
+    historyImage.style.width = width + "px";
+    historyImage.style.height = height + "px";
+    historyImage.style.transform = "translate(-50%, -50%) translate(" + historyView.x + "px, " + historyView.y + "px)";
+    historyImage.style.setProperty("--checker-size", historyView.zoom * 2 + "px");
+  }
+  function resetHistoryPreview() {
+    historyView.fit = true;
+    historyView.x = historyView.y = 0;
+    drawHistoryPreview();
+  }
+  bindWheelZoom(historyStage, (factor, px, py) => {
+    if (historyImage.hidden) return;
+    const fit = historyFit();
+    const zoom = Math.max(Math.min(fit, 1), Math.min(Math.max(32, fit * 2), historyView.zoom * factor));
+    const ratio = zoom / historyView.zoom;
+    historyView.fit = false;
+    historyView.x = px - (px - historyView.x) * ratio;
+    historyView.y = py - (py - historyView.y) * ratio;
+    historyView.zoom = zoom;
+    drawHistoryPreview();
+  });
+  historyStage.oncontextmenu = event => event.preventDefault();
+  historyStage.onpointerdown = event => {
+    if (historyImage.hidden || historyPan || !event.isPrimary || event.button !== 2) return;
+    event.preventDefault();
+    historyStage.setPointerCapture(event.pointerId);
+    historyPan = {id:event.pointerId, x:event.clientX - historyView.x, y:event.clientY - historyView.y};
+    historyStage.classList.add("panning");
+  };
+  historyStage.onpointermove = event => {
+    if (historyPan?.id !== event.pointerId) return;
+    if (!(event.buttons & 2)) {
+      historyStage.releasePointerCapture(event.pointerId);
+      return;
+    }
+    const x = event.clientX - historyPan.x;
+    const y = event.clientY - historyPan.y;
+    if (x === historyView.x && y === historyView.y) return;
+    historyView.fit = false;
+    historyView.x = x;
+    historyView.y = y;
+    drawHistoryPreview();
+  };
+  historyStage.onlostpointercapture = event => {
+    if (historyPan?.id !== event.pointerId) return;
+    historyPan = null;
+    historyStage.classList.remove("panning");
+  };
+  historyStage.onkeydown = event => {
+    const move = viewArrows[event.key];
+    if (!move || historyImage.hidden) return;
+    event.preventDefault();
+    historyView.fit = false;
+    historyView.x += move[0];
+    historyView.y += move[1];
+    drawHistoryPreview();
+  };
+  historyStage.ondblclick = historyReset.onclick = resetHistoryPreview;
+  new ResizeObserver(drawHistoryPreview).observe(historyStage);
   const historyInfo = get("[data-history-info]");
   const historyPrompt = get("[data-history-prompt]");
   const historyActionError = get("[data-history-action-error]");
@@ -833,7 +982,7 @@
             activateMode(p.silhouette?"shape":"text");
             if(shapeMode) layer="color";
             setReviewed({name,index:0,size:p.canvasSize,images:[{bitmap,png:result.png,seed:p.seed}],
-              prompt:p.prompt,batch:1,transparent:p.transparent,paletteSelection:p.palette ? {name:"原图色板",colors:p.palette} : null});
+              prompt:p.prompt,batch:1,transparent:p.transparent,paletteSelection:historyPaletteFor(p, bitmap)});
             displayJob();
           }catch(err){localizeError(status, err);}
         };
@@ -1027,7 +1176,10 @@
     inspectedName = null;
     applyPng.disabled = useSilhouette.disabled = true;
     syncDetailActions();
-    historyImage.hidden = historyPrompt.hidden = true;
+    historyImage.hidden = historyPrompt.hidden = historyReset.disabled = true;
+    historyImagePaletteDock.render(null);
+    historyGeneratedPalette.hidden = true;
+    historyPaletteStatus.textContent = "";
     historyActionError.textContent = "";
   }
 
@@ -1044,8 +1196,15 @@
       if(call !== inspection || !history.open) return;
       history.classList.add("show-detail");
       historyImage.hidden = false;
+      historyReset.disabled = false;
+      resetHistoryPreview();
+      historyCopy.scrollTop = 0;
       get("[data-back-gallery]").focus();
       inspected = item.parameters;
+      historyImagePaletteDock.render(sampleImagePalette(historyImage), inspected?.seed);
+      const generatedColors = recordedPalette(inspected);
+      historyGeneratedPalette.hidden = !generatedColors.length;
+      if (generatedColors.length) renderPaletteStrip(historyGeneratedSwatches, generatedColors);
       historyPrompt.hidden = !inspected;
       historyPrompt.textContent = inspected?.prompt ?? "";
       const parameters = inspected;
@@ -1091,7 +1250,7 @@
       galleryPicked.clear();
       showGalleryStatus("");
       renderGallery();
-      historyList.scrollTop = 0;
+      historyScroll.scrollTop = 0;
     };
   }
   bulkToggle.onclick = () => {
@@ -1119,8 +1278,9 @@
     try { await window.rdFlow.openOutput(galleryView === "favorites"); }
     catch(err) { showGalleryStatus("{detail}", true, () => ({detail:errorMessage(err)})); }
   };
-  function loadHistoryParameters(parameters, targetMode) {
-    const {prompt, seed, steps, guidance, canvasSize, transparent, palette, runtime, silhouette} = parameters;
+  function loadHistoryParameters(parameters, targetMode, image) {
+    const {prompt, seed, steps, guidance, canvasSize, transparent, runtime, silhouette} = parameters;
+    const palette = historyPaletteFor(parameters, image);
     activateMode(targetMode);
     promptField.value = prompt;
     countPrompt();
@@ -1130,7 +1290,7 @@
     form.elements.canvasSize.value = String(canvasSize);
     form.elements.transparent.checked = transparent;
     seedInput.value = String(seed);
-    choose(palette ? { name:"来自 PNG", colors:palette } : null);
+    choose(palette);
     const runtimeField = get(".rd-settings [name=runtime]");
     const available = Array.from(runtimeField.options).some(option => option.value === runtime && !option.disabled);
     if(available && runtimeField.value !== runtime) {
@@ -1144,7 +1304,7 @@
   applyPng.onclick = () => {
     if(!inspected || importing) return;
     const {silhouette} = inspected;
-    const available = loadHistoryParameters(inspected, silhouette ? "shape" : "text");
+    const available = loadHistoryParameters(inspected, silhouette ? "shape" : "text", historyImage);
     history.close();
     text(status, available ? "已载入参数。可以编辑后再生成。" : "已载入参数。原运行配置不可用，沿用当前配置。");
   };
@@ -1159,8 +1319,11 @@
       return false;
     }
     let available = true;
-    if(parameters) available = loadHistoryParameters(parameters, "shape");
-    else activateMode("shape");
+    if(parameters) available = loadHistoryParameters(parameters, "shape", image);
+    else {
+      activateMode("shape");
+      choose(historyPaletteFor(null, image));
+    }
     applySilhouette(mask);
     if(history.open) history.close();
     text(status, available ? "已使用历史图片的剪影，可编辑后再生成。" : "已使用历史图片的剪影。原运行配置不可用，沿用当前配置。");
@@ -1269,7 +1432,13 @@
       const item = await record(name);
       if(!item.parameters) throw Error("这张图片没有可载入的生成参数。");
       const parameters = item.parameters;
-      const available = loadHistoryParameters(parameters, parameters.silhouette ? "shape" : "text");
+      let image;
+      if (!parameters.palette?.length) {
+        image = new Image();
+        image.src = item.png;
+        await image.decode();
+      }
+      const available = loadHistoryParameters(parameters, parameters.silhouette ? "shape" : "text", image);
       if (history.open) history.close();
       text(status, available ? "已载入参数。可以编辑后再生成。" : "已载入参数。原运行配置不可用，沿用当前配置。");
     } catch(err) { reportGalleryError(err); }
@@ -1422,13 +1591,7 @@
     const ratio=bounded/zoom;
     x=px-(px-x)*ratio;y=py-(py-y)*ratio;zoom=bounded;draw();
   }
-  stage.addEventListener("wheel",e=>{
-    if(!e.deltaY)return;
-    e.preventDefault();
-    const r=stage.getBoundingClientRect();
-    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1);
-    zoomAt(zoom*Math.exp(-Math.max(-160,Math.min(160,delta))*.0025),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
-  },{passive:false});
+  bindWheelZoom(stage, (factor, px, py) => zoomAt(zoom * factor, px, py));
   function atPixel(e){
     const rect=canvas.getBoundingClientRect();
     return [Math.floor((e.clientX-rect.left)*64/rect.width),Math.floor((e.clientY-rect.top)*64/rect.height)];
@@ -1537,9 +1700,9 @@
   get("[data-minus]").onclick=()=>zoomAt(zoom/1.5);
   get("[data-plus]").onclick=()=>zoomAt(zoom*1.5);
   stage.onkeydown=e=>{
-    const moves={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]};
-    if(!moves[e.key])return;
-    e.preventDefault();fitView=false;x+=moves[e.key][0];y+=moves[e.key][1];draw();
+    const move = viewArrows[e.key];
+    if(!move)return;
+    e.preventDefault();fitView=false;x+=move[0];y+=move[1];draw();
   };
   document.addEventListener("keydown", event => {
     if(!shapeMode || importing || drag || event.defaultPrevented ||

@@ -255,27 +255,19 @@ function initPromptAssistant({ getContext, insertPrompt }) {
     const maxHeight = parseFloat(style.getPropertyValue('--chat-max-height'));
     const width = Math.min(parseFloat(style.getPropertyValue('--chat-max-width')), innerWidth - 2 * edge);
     const gap = 10;
-    const minHeight = 260;
-    let height = Math.min(maxHeight, innerHeight - 2 * edge);
+    const height = Math.min(maxHeight, innerHeight - 2 * edge);
     let left = anchor.right + gap;
     let top = anchor.top + (anchor.height - height) / 2;
     if (left + width > innerWidth - edge) {
       left = anchor.right - width;
       const above = anchor.top - gap - edge;
       const below = innerHeight - edge - anchor.bottom - gap;
-      if (above >= minHeight || above >= below) {
-        height = Math.min(height, Math.max(minHeight, above));
-        top = anchor.top - gap - height;
-      } else {
-        height = Math.min(height, below);
-        top = anchor.bottom + gap;
-      }
+      top = above >= below ? anchor.top - gap - height : anchor.bottom + gap;
     }
     left = Math.max(edge, Math.min(left, innerWidth - width - edge));
     top = Math.max(edge, Math.min(top, innerHeight - height - edge));
     chat.style.setProperty('--chat-left', left + 'px');
     chat.style.setProperty('--chat-top', top + 'px');
-    chat.style.setProperty('--chat-height', height + 'px');
   }
   chat.addEventListener('beforetoggle', event => {
     if (event.newState === 'open') positionChat();

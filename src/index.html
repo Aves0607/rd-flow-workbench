@@ -35,7 +35,13 @@
       <section class="rd-palettes" aria-label="配色">
         <div class="rd-row"><h3>色板</h3><button type="button" class="rd-text" data-library aria-haspopup="dialog">色板库<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
         <button type="button" class="rd-auto" data-auto aria-pressed="true"><i data-lucide="wand-sparkles" aria-hidden="true"></i><span>模型自动配色</span><i class="rd-check" data-lucide="check" aria-hidden="true"></i></button>
-        <div class="rd-pins"></div>
+        <div class="rd-pins" hidden>
+          <div class="rd-card rd-temporary-palette" role="group" aria-label="临时色板" hidden>
+            <span class="rd-strip"></span>
+            <span class="rd-cardlabel"><span>临时色板</span><small data-image-color-count></small></span>
+          </div>
+          <div class="rd-recent-palettes"></div>
+        </div>
         <div class="rd-selection" aria-live="polite"></div>
       </section>
       <details>
@@ -58,14 +64,7 @@
       <div class="rd-viewbar"><h2>预览画布</h2><span>64 × 64 px</span></div>
       <div class="rd-canvas-frame">
         <div class="rd-canvas-top rd-canvas-overlay">
-          <div class="rd-image-palette rd-canvas-dock" role="group" aria-label="图片色板" hidden>
-            <small data-image-color-count></small>
-            <div class="rd-image-swatches" tabindex="0" aria-label="图片颜色，可横向滚动"></div>
-            <button type="button" class="rd-icon" data-image-palette-save aria-label="保存图片色板到色板库" data-tooltip="保存到色板库">
-            <span data-palette-save-icon><i data-lucide="save" aria-hidden="true"></i></span>
-            <span data-palette-saved-icon hidden><i data-lucide="check" aria-hidden="true"></i></span>
-            </button>
-          </div>
+          <div class="rd-image-palette rd-canvas-dock" data-canvas-palette role="group" aria-label="图片色板" hidden></div>
           <div class="rd-edit-tools">
             <div class="rd-edit-primary">
               <div class="rd-icon-group rd-canvas-dock" role="group" aria-label="剪影工具">
@@ -143,6 +142,14 @@
         <button type="button" data-gallery-view="favorites" aria-pressed="false"><i data-lucide="star" aria-hidden="true"></i>收藏夹</button>
       </div>
       <div class="rd-history-tools">
+        <label class="rd-history-size">预览大小
+          <select data-gallery-size>
+            <option value="compact">紧凑</option>
+            <option value="small">小图</option>
+            <option value="standard" selected>标准</option>
+            <option value="large">大图</option>
+          </select>
+        </label>
         <button type="button" data-bulk-toggle aria-pressed="false">批量选择</button>
         <button type="button" data-open-output>打开输出文件夹</button>
       </div>
@@ -163,19 +170,45 @@
     <small data-gallery-status role="status" hidden></small>
     <small data-gallery-empty hidden>还没有保存的图片</small>
     <div class="rd-history-body">
-      <div class="rd-history-list" aria-label="历史图片"></div>
-      <section class="rd-history-detail">
-        <img hidden alt="所选图片">
-        <small data-history-info role="status"></small>
-        <p data-history-prompt hidden></p>
-        <div>
-          <div class="rd-history-actions">
-            <button type="button" data-apply-png disabled>载入生成参数</button>
-            <button type="button" data-use-silhouette disabled>使用剪影</button>
-            <button type="button" data-favorite-history disabled>收藏</button>
+      <div class="rd-history-scroll rd-dialog-scroll">
+        <div class="rd-history-list" aria-label="历史图片"></div>
+      </div>
+      <section class="rd-history-detail rd-dialog-scroll">
+        <div class="rd-history-detail-layout">
+          <div class="rd-canvas-frame rd-history-preview">
+            <div class="rd-stage rd-history-stage" tabindex="0" aria-label="像素画布。滚轮缩放，按住鼠标右键拖动，或用方向键平移。">
+              <img class="rd-sheet" hidden draggable="false" alt="所选图片">
+            </div>
+            <div class="rd-canvas-top rd-canvas-overlay">
+              <div class="rd-image-palette rd-canvas-dock" data-history-image-palette role="group" aria-label="图片色板" hidden></div>
+            </div>
+            <div class="rd-toolbar rd-canvas-overlay">
+              <small>滚轮缩放 · 右键拖动</small>
+              <div class="rd-canvas-dock">
+                <button type="button" class="rd-icon" data-history-reset disabled aria-label="复位视图" data-tooltip="复位视图"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+              </div>
+            </div>
           </div>
-          <button type="button" class="rd-history-delete" data-delete-history disabled>删除图片</button>
-          <small class="rd-error" data-history-action-error role="status"></small>
+          <div class="rd-history-sidebar">
+            <div class="rd-history-copy rd-dialog-scroll">
+              <small data-history-info role="status"></small>
+              <div class="rd-history-generated-palette" hidden>
+                <small>生成色板</small>
+                <div class="rd-image-swatches" tabindex="0" aria-label="生成色板"></div>
+              </div>
+              <small data-history-palette-status role="status"></small>
+              <p data-history-prompt hidden></p>
+            </div>
+            <footer>
+              <div class="rd-history-actions">
+                <button type="button" data-apply-png disabled>载入生成参数</button>
+                <button type="button" data-use-silhouette disabled>使用剪影</button>
+                <button type="button" data-favorite-history disabled>收藏</button>
+              </div>
+              <button type="button" class="rd-history-delete" data-delete-history disabled>删除图片</button>
+              <small class="rd-error rd-dialog-scroll" data-history-action-error role="status"></small>
+            </footer>
+          </div>
         </div>
       </section>
     </div>
@@ -188,51 +221,59 @@
   </div>
   <dialog class="rd-export-dialog" aria-labelledby="rd-export-title">
     <header class="rd-row"><h2 id="rd-export-title">导出图像</h2><button class="rd-icon" type="button" data-close-export aria-label="关闭导出"><i data-lucide="x" aria-hidden="true"></i></button></header>
-    <img alt="导出 PNG 预览"><div class="rd-row"><small class="rd-export-info" role="status"></small><button type="button" class="rd-save">另存为 PNG…</button></div>
+    <div class="rd-export-preview rd-dialog-scroll"><img alt="导出 PNG 预览"></div>
+    <div class="rd-row"><small class="rd-export-info rd-dialog-scroll" role="status"></small><button type="button" class="rd-save">另存为 PNG…</button></div>
   </dialog>
-  <dialog aria-labelledby="rd-library-title"><header class="rd-row"><h2 id="rd-library-title">色板库</h2><button class="rd-icon" type="button" data-close aria-label="关闭色板库"><i data-lucide="x" aria-hidden="true"></i></button></header>
+  <dialog class="rd-library" aria-labelledby="rd-library-title">
+    <header class="rd-row"><h2 id="rd-library-title">色板库</h2><button class="rd-icon" type="button" data-close aria-label="关闭色板库"><i data-lucide="x" aria-hidden="true"></i></button></header>
     <label class="rd-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="搜索色板名称" aria-label="搜索色板名称"></label>
-    <div class="rd-library-grid"></div>
-    <div class="rd-import"><label>自定义 HEX 色值<input class="rd-hex" placeholder="#1a1c2c, #ef7d57, #ffcd75"></label><button type="button" data-apply>使用色值</button></div>
-    <div class="rd-row"><label class="rd-file">导入色板文件<input type="file" accept=".hex,.txt,.gpl,.pal"></label><small>HEX / TXT / GPL / JASC-PAL</small></div>
-    <small class="rd-error" role="status"></small>
+    <div class="rd-dialog-scroll">
+      <div class="rd-library-grid"></div>
+    </div>
+    <footer class="rd-library-footer">
+      <div class="rd-import"><label>自定义 HEX 色值<input class="rd-hex" placeholder="#1a1c2c, #ef7d57, #ffcd75"></label><button type="button" data-apply>使用色值</button></div>
+      <div class="rd-row"><label class="rd-file">导入色板文件<input type="file" accept=".hex,.txt,.gpl,.pal"></label><small>HEX / TXT / GPL / JASC-PAL</small></div>
+      <small class="rd-error rd-dialog-scroll" role="status"></small>
+    </footer>
   </dialog>
   <dialog class="rd-guide" aria-labelledby="rd-guide-title">
     <header class="rd-row"><h2 id="rd-guide-title">提示词写法指南</h2><button class="rd-icon" type="button" data-close-guide aria-label="关闭提示词指南"><i data-lucide="x" aria-hidden="true"></i></button></header>
-    <section class="rd-guide-ai rd-row">
-      <div>
-        <h3>让 AI 帮你写提示词</h3>
-        <p>在 AI 对话里先写下你想画的内容，可以用中文。换行粘贴这段指令，一起发送，再把返回的英文提示词粘回工作台。</p>
-        <small data-guide-copy-status role="status"></small>
-      </div>
-      <button type="button" data-copy-guide><i data-lucide="copy" aria-hidden="true"></i>复制 AI 写作指令</button>
-    </section>
-    <p>RD Flow 64 的训练描述采用固定顺序。建议写 <strong>120–200 个英文单词</strong>，用一般现在时，把想画的内容写成完整句子。</p>
-    <section><h3>按这个顺序写</h3><ol>
-      <li><strong>主体。</strong>先用一句话点明要画什么。</li>
-      <li><strong>部件。</strong>从上到下描述颜色、形状、大小和相对位置。</li>
-      <li><strong>姿态。</strong>说明主体的动作和朝向。</li>
-      <li><strong>构图。</strong>说明视角、取景、主体位置和画面占比。</li>
-      <li><strong>背景。</strong>是否使用透明背景由界面开关决定。想画场景时，在提示词里描述能看见的环境。</li>
-      <li><strong>画法。</strong>最后交代轮廓、阴影、光向、高光和主要色调。</li>
-    </ol></section>
-    <section><h3>用词和参数</h3><p>每句都写看得见的内容。用 pale blue-white、deep crimson 等颜色词，以及 upper left、lower third 等方位词。锁定色板时，只描述色板中已有的颜色。建议引导强度 3–4；过高容易让主体超出画框，颜色也会变平。</p>
-    <p>省略 pixel art、pixelated、64x64、sprite、image、picture 等媒介词，避免关键词堆叠和 possibly、seems 等猜测。模型没有负面提示词，提到的物体都有可能出现。</p></section>
-    <section><h3>提示词示例</h3>
-      <article><h4>红色药水瓶 · 透明背景</h4><p>从软木塞、瓶颈写到液面和瓶身，再定正面视角、四周留白与左上方高光。</p><details><summary>查看英文提示词</summary><p lang="en">A small red potion bottle stands upright in the middle of the frame. A light brown cork seals the narrow neck. The shoulders widen into a pear-shaped glass body with a flat base. Dark ruby liquid reaches halfway up the body, with a bright red line across its surface. The bottle faces forward, with clear space on every side. A burgundy outline traces the glass, and two pale reflections catch the light along the left shoulder.</p></details></article>
-      <article><h4>秋林小径 · 不透明场景</h4><p>先写小径从下方延伸并向右弯曲，再交代两旁树木、落叶、远景和暖色调。</p><details><summary>查看英文提示词</summary><p lang="en">An autumn forest path enters from the lower left and bends right around a tall oak. Amber leaves scatter over the warm brown dirt. Thin pale trunks stand beyond the bend, with dark orange foliage above them. Looking along the path, the nearest trees frame a small opening of cool blue sky in the distance. The forest fills the frame. Soft light from the upper right brightens the path and leaves the left side in deep brown shade.</p></details></article>
-    </section>
-    <small>来源：Retro Diffusion · RD Flow 64 / PROMPTING.md</small>
+    <div class="rd-guide-content rd-dialog-scroll">
+      <section class="rd-guide-ai rd-row">
+        <div>
+          <h3>让 AI 帮你写提示词</h3>
+          <p>在 AI 对话里先写下你想画的内容，可以用中文。换行粘贴这段指令，一起发送，再把返回的英文提示词粘回工作台。</p>
+          <small data-guide-copy-status role="status"></small>
+        </div>
+        <button type="button" data-copy-guide><i data-lucide="copy" aria-hidden="true"></i>复制 AI 写作指令</button>
+      </section>
+      <p>RD Flow 64 的训练描述采用固定顺序。建议写 <strong>120–200 个英文单词</strong>，用一般现在时，把想画的内容写成完整句子。</p>
+      <section><h3>按这个顺序写</h3><ol>
+        <li><strong>主体。</strong>先用一句话点明要画什么。</li>
+        <li><strong>部件。</strong>从上到下描述颜色、形状、大小和相对位置。</li>
+        <li><strong>姿态。</strong>说明主体的动作和朝向。</li>
+        <li><strong>构图。</strong>说明视角、取景、主体位置和画面占比。</li>
+        <li><strong>背景。</strong>是否使用透明背景由界面开关决定。想画场景时，在提示词里描述能看见的环境。</li>
+        <li><strong>画法。</strong>最后交代轮廓、阴影、光向、高光和主要色调。</li>
+      </ol></section>
+      <section><h3>用词和参数</h3><p>每句都写看得见的内容。用 pale blue-white、deep crimson 等颜色词，以及 upper left、lower third 等方位词。锁定色板时，只描述色板中已有的颜色。建议引导强度 3–4；过高容易让主体超出画框，颜色也会变平。</p>
+      <p>省略 pixel art、pixelated、64x64、sprite、image、picture 等媒介词，避免关键词堆叠和 possibly、seems 等猜测。模型没有负面提示词，提到的物体都有可能出现。</p></section>
+      <section><h3>提示词示例</h3>
+        <article><h4>红色药水瓶 · 透明背景</h4><p>从软木塞、瓶颈写到液面和瓶身，再定正面视角、四周留白与左上方高光。</p><details><summary>查看英文提示词</summary><p lang="en">A small red potion bottle stands upright in the middle of the frame. A light brown cork seals the narrow neck. The shoulders widen into a pear-shaped glass body with a flat base. Dark ruby liquid reaches halfway up the body, with a bright red line across its surface. The bottle faces forward, with clear space on every side. A burgundy outline traces the glass, and two pale reflections catch the light along the left shoulder.</p></details></article>
+        <article><h4>秋林小径 · 不透明场景</h4><p>先写小径从下方延伸并向右弯曲，再交代两旁树木、落叶、远景和暖色调。</p><details><summary>查看英文提示词</summary><p lang="en">An autumn forest path enters from the lower left and bends right around a tall oak. Amber leaves scatter over the warm brown dirt. Thin pale trunks stand beyond the bend, with dark orange foliage above them. Looking along the path, the nearest trees frame a small opening of cool blue sky in the distance. The forest fills the frame. Soft light from the upper right brightens the path and leaves the left side in deep brown shade.</p></details></article>
+      </section>
+      <small>来源：Retro Diffusion · RD Flow 64 / PROMPTING.md</small>
+    </div>
   </dialog>
   <dialog class="rd-settings" aria-labelledby="rd-settings-title">
     <header class="rd-row"><h2 id="rd-settings-title">设置</h2><button class="rd-icon" type="button" data-close-settings aria-label="关闭设置"><i data-lucide="x" aria-hidden="true"></i></button></header>
     <div class="rd-settings-layout">
-      <div class="rd-settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">
+      <div class="rd-settings-nav rd-dialog-scroll" role="tablist" aria-label="设置分类" aria-orientation="vertical">
         <button id="rd-appearance-tab" type="button" role="tab" aria-controls="rd-appearance-panel" aria-selected="true"><i data-lucide="palette" aria-hidden="true"></i>外观设置</button>
         <button id="rd-model-tab" type="button" role="tab" aria-controls="rd-model-panel" aria-selected="false" tabindex="-1"><i data-lucide="cpu" aria-hidden="true"></i>模型配置</button>
         <button id="rd-assistant-tab" type="button" role="tab" aria-controls="rd-assistant-panel" aria-selected="false" tabindex="-1"><i data-lucide="message-square" aria-hidden="true"></i>提示词助手</button>
       </div>
-      <div class="rd-settings-detail">
+      <div class="rd-settings-detail rd-dialog-scroll">
         <section id="rd-appearance-panel" class="rd-appearance rd-settings-panel" role="tabpanel" aria-labelledby="rd-appearance-tab">
           <label class="rd-language-field" for="rd-interface-language">
             <span class="rd-language-label"><i data-lucide="languages" aria-hidden="true"></i>界面语言</span>
@@ -332,11 +373,11 @@
       <h2 id="rd-assistant-title"><i data-lucide="message-square" aria-hidden="true"></i>提示词助手</h2>
       <button type="button" class="rd-icon" popovertarget="rd-assistant-chat" popovertargetaction="hide" aria-label="关闭提示词助手"><i data-lucide="x" aria-hidden="true"></i></button>
     </header>
-    <div class="rd-assistant-log" role="log" aria-label="提示词对话" tabindex="0">
+    <div class="rd-assistant-log rd-dialog-scroll" role="log" aria-label="提示词对话" tabindex="0">
       <p class="rd-assistant-empty">告诉助手你想画什么。可以在对话里继续修改描述。</p>
     </div>
     <form class="rd-assistant-compose" autocomplete="off">
-      <small data-assistant-message role="status" hidden></small>
+      <small class="rd-dialog-scroll" data-assistant-message role="status" hidden></small>
       <div class="rd-assistant-compose-row">
         <textarea aria-label="画面需求" placeholder="例如：侧视的铜制宝箱，盖子半开" maxlength="2000" rows="2" required autofocus></textarea>
         <button type="submit" class="rd-icon" aria-label="发送需求" data-tooltip="发送需求"><i data-lucide="arrow-up" aria-hidden="true"></i></button>
@@ -344,6 +385,14 @@
     </form>
   </section>
   <div id="rd-tip" role="tooltip" popover="manual"></div>
+  <template id="rd-palette-dock-content">
+    <small data-image-color-count></small>
+    <div class="rd-image-swatches" tabindex="0" aria-label="图片颜色，可横向滚动"></div>
+    <button type="button" class="rd-icon" data-image-palette-save aria-label="保存到色板库" data-tooltip="保存到色板库">
+      <span data-palette-save-icon><i data-lucide="save" aria-hidden="true"></i></span>
+      <span data-palette-saved-icon hidden><i data-lucide="check" aria-hidden="true"></i></span>
+    </button>
+  </template>
 </div>
 <script src="../node_modules/lucide/dist/umd/lucide.min.js"></script>
 <script src="prompt-assistant.js"></script>

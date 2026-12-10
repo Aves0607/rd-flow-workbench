@@ -30,7 +30,7 @@ The portable ZIP includes Electron, so Node.js is only needed when building or r
 
 - **Generate and color silhouettes.** Create sprites from text or color a silhouette you draw or import.
 - **Work with palettes.** Use model colors or a custom palette, and save palettes from generated images.
-- **Review and reuse results.** Browse your history, favorite images, reuse generation parameters, or bring a result back as a silhouette. Generation parameters are embedded in saved PNGs.
+- **Review and reuse results.** Browse history at four thumbnail sizes, zoom and pan in image details, and reuse results as silhouettes. Loading generation parameters restores the palette recorded in the PNG or samples the image colors when no palette was recorded. You can save the temporary palette to your library.
 - **Inspect and export pixel art.** Zoom and pan on the canvas, then export at the original or an enlarged PNG size.
 - **Write prompts with optional API assistance.** The interface is available in English, Simplified Chinese, and Traditional Chinese.
 
