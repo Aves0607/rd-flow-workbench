@@ -2,10 +2,8 @@ param(
     [Parameter(Mandatory)][string]$InstallDir,
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$ResultFile,
-    [string]$ReadyFile,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedHash,
-    [Parameter(Mandatory)][ValidatePattern('^\d{1,8}\.\d{1,8}\.\d{1,8}$')][string]$ExpectedVersion,
-    [Parameter(Mandatory)][int]$ParentId
+    [Parameter(Mandatory)][ValidatePattern('^\d{1,8}\.\d{1,8}\.\d{1,8}$')][string]$ExpectedVersion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +17,6 @@ $backup = Join-Path $transaction 'previous'
 $changed = [Collections.Generic.List[object]]::new()
 $createdDirectories = [Collections.Generic.List[string]]::new()
 $ownsTransaction = $false
-$parentExited = $false
 $keepBackup = $false
 $lock = $null
 $runtimeFiles = @(
@@ -68,14 +65,14 @@ function Write-Result([bool]$Failed, [string]$Detail) {
 try {
     $lock = [IO.File]::Open((Join-Path ([IO.Path]::GetDirectoryName($ResultFile)) 'apply.lock'),
         [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-    if ($ReadyFile) { [IO.File]::WriteAllText($ReadyFile, 'ready') }
-    if (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
-        try { Wait-Process -Id $ParentId -Timeout 45 }
-        catch { if (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) { throw } }
-    }
-    $parentExited = $true
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The installed Workbench executable is missing.' }
-    if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ine $ExpectedHash) {
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        $archiveStream = [IO.File]::OpenRead($Archive)
+        try { $digest = [BitConverter]::ToString($hasher.ComputeHash($archiveStream)).Replace('-', '') }
+        finally { $archiveStream.Dispose() }
+    } finally { $hasher.Dispose() }
+    if ($digest -ine $ExpectedHash) {
         throw 'The update archive SHA-256 did not match.'
     }
     Assert-SafeInstallPath $transaction
@@ -158,7 +155,7 @@ try {
     }
     if ($keepBackup) { $failure += ' Backup directory: ' + $backup }
     try { Write-Result $true $failure } catch { }
-    if ($parentExited -and !$keepBackup -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
+    if ($lock -and !$keepBackup -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
         Start-Process -FilePath $exe -WorkingDirectory $install
     }
     exit 1

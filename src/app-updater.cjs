@@ -1,11 +1,9 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { createWriteStream } = require('node:fs');
 const { createHash } = require('node:crypto');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { setTimeout: delay } = require('node:timers/promises');
 
 const repo = 'Aves0607/rd-flow-workbench';
 const releasesUrl = 'https://github.com/' + repo + '/releases';
@@ -123,7 +121,7 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
       await discardDownload().catch(() => {});
       if (result?.failed) setState('idle', 'installError');
     }
-    await fs.rm(resultFile, {force:true}).catch(() => {});
+    if (!result?.failed) await fs.rm(resultFile, {force:true}).catch(() => {});
     await fs.rm(partial, {force:true}).catch(() => {});
   }
 
@@ -226,40 +224,18 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
     setState('installing');
     try {
       const helper = path.join(cache, 'apply-update.ps1');
-      const installerReady = path.join(cache, 'installer-ready');
       await fs.copyFile(path.join(app.getAppPath(), 'updater', 'apply-update.ps1'), helper);
-      await fs.rm(installerReady, {force:true});
+      await fs.rm(resultFile, {force:true});
       const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-      const log = await fs.open(path.join(cache, 'installer.log'), 'w');
-      try {
-        // Windows PowerShell can exit without running -File under DETACHED_PROCESS.
-        const child = spawn(powershell, [
-          '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper,
-          '-InstallDir', installDir, '-Archive', archive, '-ResultFile', resultFile,
-          '-ReadyFile', installerReady,
-          '-ExpectedHash', release.asset.digest.slice(7), '-ExpectedVersion', release.tag.replace(/^v/, ''),
-          '-ParentId', String(process.pid)
-        ], {cwd:cache, windowsHide:true, stdio:['ignore', log.fd, log.fd]});
-        await new Promise((resolve, reject) => {
-          child.once('spawn', resolve);
-          child.once('error', reject);
-        });
-        const deadline = Date.now() + 15000;
-        while (!(await fs.stat(installerReady).catch(() => null))) {
-          if (child.exitCode !== null || child.signalCode !== null) {
-            throw new Error('The update installer exited during startup: ' + (child.exitCode ?? child.signalCode));
-          }
-          if (Date.now() >= deadline) {
-            child.kill();
-            throw new Error('The update installer did not start');
-          }
-          await delay(150);
-        }
-        child.unref();
-      } finally { await log.close().catch(() => {}); }
+      await fs.access(powershell);
+      // Electron's native relauncher waits for this process to exit before starting PowerShell.
+      app.relaunch({execPath:powershell, args:[
+        '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', helper,
+        '-InstallDir', installDir, '-Archive', archive, '-ResultFile', resultFile,
+        '-ExpectedHash', release.asset.digest.slice(7), '-ExpectedVersion', release.tag.replace(/^v/, '')
+      ]});
       app.quit();
-    } catch (error) {
-      await fs.appendFile(path.join(cache, 'installer.log'), '\nInstaller launch: ' + (error.message ?? error) + '\n').catch(() => {});
+    } catch {
       installing = false;
       setState('ready', 'installError');
     }
