@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createWriteStream } = require('node:fs');
 const { createHash } = require('node:crypto');
-const { Readable, Transform } = require('node:stream');
+const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
 const repo = 'Aves0607/rd-flow-workbench';
@@ -32,6 +32,32 @@ function validAsset(tag, asset) {
     Number.isSafeInteger(asset.size) && asset.size > 0 &&
     /^sha256:[a-f0-9]{64}$/i.test(asset.digest) &&
     asset.browser_download_url === releasesUrl + '/download/' + tag + '/' + name;
+}
+
+function openDownload(net, url, signal) {
+  return new Promise((resolve, reject) => {
+    const request = net.request({url, credentials:'omit', redirect:'manual'});
+    const abort = () => {
+      reject(signal.reason);
+      request.abort();
+    };
+    request.on('redirect', (_status, _method, location) => {
+      // Electron's Fetch response can omit its final URL. Check each hop before following it.
+      const target = URL.canParse(location) ? new URL(location) : null;
+      if (target?.protocol === 'https:' && githubHosts.has(target.hostname) && !target.port) {
+        request.followRedirect();
+      } else {
+        reject(new Error('Invalid update redirect'));
+        request.abort();
+      }
+    });
+    request.once('response', resolve);
+    request.once('error', reject);
+    request.once('abort', () => reject(new Error('Update download was aborted')));
+    request.once('close', () => signal.removeEventListener('abort', abort));
+    signal.addEventListener('abort', abort, {once:true});
+    request.end();
+  });
 }
 
 function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBusy }) {
@@ -155,16 +181,14 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
     try {
       await fs.mkdir(cache, {recursive:true});
       await discardDownload();
-      response = await net.fetch(asset.browser_download_url, {
-        credentials: 'omit', signal: AbortSignal.timeout(30 * 60 * 1000)
-      });
-      const finalUrl = new URL(response.url);
-      if (!response.ok || !response.body || finalUrl.protocol !== 'https:' || !githubHosts.has(finalUrl.hostname)) {
+      const signal = AbortSignal.timeout(30 * 60 * 1000);
+      response = await openDownload(net, asset.browser_download_url, signal);
+      if (response.statusCode !== 200) {
         throw new Error('Invalid update download');
       }
       const digest = createHash('sha256');
       let lastProgress = 0;
-      await pipeline(Readable.fromWeb(response.body), new Transform({
+      await pipeline(response, new Transform({
         transform(chunk, _encoding, done) {
           downloaded += chunk.length;
           if (downloaded > asset.size) return done(new Error('Update exceeds declared size'));
@@ -175,7 +199,7 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
           }
           done(null, chunk);
         }
-      }), createWriteStream(partial, {flags:'wx'}));
+      }), createWriteStream(partial, {flags:'wx'}), {signal});
       if (downloaded !== asset.size || 'sha256:' + digest.digest('hex') !== asset.digest.toLowerCase()) {
         await discardDownload();
         setState('available', 'badDownload');
@@ -185,7 +209,7 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
       await fs.writeFile(pendingFile, JSON.stringify(release), {flag:'wx'});
       setState('ready');
     } catch {
-      if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
+      response?.destroy();
       await discardDownload().catch(() => {});
       setState('available', net.isOnline() ? 'downloadError' : 'offline');
     }
