@@ -16,7 +16,17 @@
   · <a href="https://github.com/Aves0607/rd-flow-workbench/issues">反馈问题</a>
 </p>
 
-RD Flow Workbench 是一个社区项目，直接在本机运行 Retro Diffusion 的 [RD Flow 64](https://github.com/Retro-Diffusion/rd-flow-64) 推理管线，无需安装 ComfyUI。
+**RD Flow Workbench 是一个在 Windows 本机生成像素图的桌面应用。** 输入一段描述，就能为游戏生成道具图标、角色精灵、怪物或小场景，并导出为 PNG。工作台提供色板控制、剪影上色和历史图库，无需安装 ComfyUI。
+
+绘图模型 **RD Flow 64** 由 Retro Diffusion 开发。它直接在 64 × 64 的像素网格上作画，每个像素从色板中取色，既能生成透明背景的精灵，也能生成铺满画布的场景。工作台也提供 16 × 16 和 32 × 32 画布，通过限制模型的中央生成区域并裁切得到。 [RD Flow 64 官方模型卡](https://huggingface.co/Retro-Diffusion/rd-flow-64)
+
+## 实际出图
+
+| 宝箱 | 仓鸮 | 河谷 |
+| :---: | :---: | :---: |
+| <img src="docs/examples/treasure-chest.png" width="192" alt="透明背景的像素宝箱"> | <img src="docs/examples/owl.png" width="192" alt="站在树枝上的像素仓鸮，背景透明"> | <img src="docs/examples/river-valley.png" width="192" alt="带有远山和松树的像素河谷场景"> |
+
+示例由本地 RD Flow 64 生成，原图均为 64 × 64。此处采用无平滑放大，保留原始像素边缘。
 
 ## 快速开始
 

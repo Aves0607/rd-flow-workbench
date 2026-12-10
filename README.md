@@ -16,7 +16,17 @@
   · <a href="https://github.com/Aves0607/rd-flow-workbench/issues">Report an issue</a>
 </p>
 
-RD Flow Workbench is a community project that runs Retro Diffusion's [RD Flow 64](https://github.com/Retro-Diffusion/rd-flow-64) inference pipeline locally. It works without ComfyUI.
+**RD Flow Workbench turns text prompts into small pixel-art assets on your Windows PC.** Describe a game item, a character, a creature, or a small scene, then generate it locally and export a PNG. The desktop app gives you palette controls, silhouette coloring, and a gallery for revisiting and reusing past results. It runs without ComfyUI.
+
+The drawing model, **RD Flow 64**, was created by Retro Diffusion. It generates images directly on a 64 × 64 pixel grid, with an exact color palette and support for transparent sprites or opaque scenes. This makes it useful for inventory icons, character sprites, and other small game assets. The workbench also offers 16 × 16 and 32 × 32 canvases by constraining and cropping the center of the model's grid. [RD Flow 64 model card](https://huggingface.co/Retro-Diffusion/rd-flow-64)
+
+## Example outputs
+
+| Treasure chest | Barn owl | River valley |
+| :---: | :---: | :---: |
+| <img src="docs/examples/treasure-chest.png" width="192" alt="Pixel-art treasure chest on a transparent background"> | <img src="docs/examples/owl.png" width="192" alt="Pixel-art barn owl perched on a branch on a transparent background"> | <img src="docs/examples/river-valley.png" width="192" alt="Opaque pixel-art river valley with mountains and pine trees"> |
+
+These are local RD Flow 64 generations. Each was generated at 64 × 64 and enlarged for display without smoothing.
 
 ## Quick start
 
