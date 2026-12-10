@@ -18,6 +18,8 @@
 
 **RD Flow Workbench 是一个在 Windows 本机生成像素图的桌面应用。** 输入一段描述，就能为游戏生成道具图标、角色精灵、怪物或小场景，并导出为 PNG。工作台提供色板控制、剪影上色和历史图库，无需安装 ComfyUI。
 
+![RD Flow 工作台界面，包含提示词编辑器、生成的像素宝箱、图片色板和历史缩略图](docs/workbench-zh.png)
+
 绘图模型 **RD Flow 64** 由 Retro Diffusion 开发。它直接在 64 × 64 的像素网格上作画，每个像素从色板中取色，既能生成透明背景的精灵，也能生成铺满画布的场景。工作台也提供 16 × 16 和 32 × 32 画布，通过限制模型的中央生成区域并裁切得到。 [RD Flow 64 官方模型卡](https://huggingface.co/Retro-Diffusion/rd-flow-64)
 
 ## 实际出图

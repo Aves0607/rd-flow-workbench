@@ -18,6 +18,8 @@
 
 **RD Flow Workbench turns text prompts into small pixel-art assets on your Windows PC.** Describe a game item, a character, a creature, or a small scene, then generate it locally and export a PNG. The desktop app gives you palette controls, silhouette coloring, and a gallery for revisiting and reusing past results. It runs without ComfyUI.
 
+![RD Flow Workbench showing the prompt editor, a generated treasure chest, its color palette, and image history](docs/workbench-en.png)
+
 The drawing model, **RD Flow 64**, was created by Retro Diffusion. It generates images directly on a 64 × 64 pixel grid, with an exact color palette and support for transparent sprites or opaque scenes. This makes it useful for inventory icons, character sprites, and other small game assets. The workbench also offers 16 × 16 and 32 × 32 canvases by constraining and cropping the center of the model's grid. [RD Flow 64 model card](https://huggingface.co/Retro-Diffusion/rd-flow-64)
 
 ## Example outputs
