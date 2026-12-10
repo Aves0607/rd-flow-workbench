@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$InstallDir,
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$ResultFile,
+    [string]$ReadyFile,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedHash,
     [Parameter(Mandatory)][ValidatePattern('^\d{1,8}\.\d{1,8}\.\d{1,8}$')][string]$ExpectedVersion,
     [Parameter(Mandatory)][int]$ParentId
@@ -67,6 +68,7 @@ function Write-Result([bool]$Failed, [string]$Detail) {
 try {
     $lock = [IO.File]::Open((Join-Path ([IO.Path]::GetDirectoryName($ResultFile)) 'apply.lock'),
         [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    if ($ReadyFile) { [IO.File]::WriteAllText($ReadyFile, 'ready') }
     if (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
         try { Wait-Process -Id $ParentId -Timeout 45 }
         catch { if (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) { throw } }
