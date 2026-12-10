@@ -44,7 +44,7 @@ const previous = fs.existsSync(appManifest) ? JSON.parse(fs.readFileSync(appMani
 if (!sameRuntime || !fs.existsSync(executable) || previous.rdIconHash !== iconHash) {
   buildExecutable(icon);
 }
-for (const item of ['src', 'backend', 'assets/icons/rd-icon.png', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/rd-flow-mit.txt']) {
+for (const item of ['src', 'backend', 'updater/apply-update.ps1', 'assets/icons/rd-icon.png', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/rd-flow-mit.txt']) {
   const destination = path.join(app, item);
   fs.mkdirSync(path.dirname(destination), {recursive:true});
   fs.cpSync(path.join(source,item), destination, {recursive:true});

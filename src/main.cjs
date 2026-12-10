@@ -1,5 +1,5 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
-const { spawn, spawnSync } = require('node:child_process');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell } = require('electron');
+const { execFile, spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -7,9 +7,11 @@ const { createInterface } = require('node:readline');
 const { Readable, Writable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { pathToFileURL } = require('node:url');
+const { promisify } = require('node:util');
 const { crc32, createDeflate } = require('node:zlib');
 const { registerPromptAssistant } = require('./prompt-assistant.cjs');
 const { registerHistoryFiles } = require('./history-files.cjs');
+const { registerAppUpdater } = require('./app-updater.cjs');
 const { createRuntimeManager, modes } = require('./runtime-manager.cjs');
 const { supported, translate } = require('./i18n-messages.js');
 
@@ -44,6 +46,13 @@ function checkSender(event) {
       event.senderFrame.url !== entryUrl) throw new Error('无效的窗口请求。');
 }
 registerPromptAssistant(checkSender, maxPromptChars);
+const updater = registerAppUpdater({
+  app, ipcMain, net, shell, checkSender,
+  send: status => {
+    if (window && !window.isDestroyed()) window.webContents.send('rd:update-status-changed', status);
+  },
+  isBusy: () => Boolean(activeGeneration || activeDownload)
+});
 
 function terminateProcessTree(child) {
   if (child.pid && child.exitCode === null && child.signalCode === null) {
@@ -143,6 +152,7 @@ function runWorker(candidate, options, cancelFile) {
 }
 
 async function generate(input) {
+  if (updater.installing()) throw new Error('工作台正在重启更新。');
   if (activeGeneration) throw new Error('请等待本次生成完成。');
   if (activeDownload) throw new Error('模型文件正在下载，请等待下载完成。');
   const options = validateOptions(input);
@@ -200,17 +210,37 @@ ipcMain.handle('rd:probe-runtimes', event => {
   if (activeGeneration) throw new Error('请等待本次生成完成后再检测。');
   return runtimes.detect();
 });
-ipcMain.handle('rd:download-weights', async event => {
-  checkSender(event);
-  if (activeGeneration) throw new Error('请等待本次生成完成后再下载。');
-  if (activeDownload) throw new Error('模型文件正在下载，请等待下载完成。');
+function modelWeightsPython() {
   if (!fs.existsSync(path.join(modelRoot, 'rdflow', 'pipeline.py'))) {
     throw new Error('请先运行 Install RD Flow Runtime.cmd 安装官方推理源码和运行环境，然后重启工作台。');
   }
   const python = runtimes.weightsPython();
   if (!python) throw new Error('请先运行 Install RD Flow Runtime.cmd 安装运行环境。');
+  return python;
+}
 
-  const child = spawn(python, ['-B', path.join(backendRoot, 'runtime_device.py'), '--weights-progress'], {
+const weightsScript = path.join(backendRoot, 'runtime_device.py');
+ipcMain.handle('rd:weights-status', async event => {
+  checkSender(event);
+  const python = modelWeightsPython();
+  try {
+    const { stdout } = await promisify(execFile)(python, ['-B', weightsScript, '--weights-status'], {
+      cwd: modelRoot, windowsHide: true, timeout: 10000
+    });
+    return JSON.parse(stdout).ready === true;
+  } catch {
+    throw new Error('无法检查本地模型文件，请重启工作台后重试。');
+  }
+});
+
+ipcMain.handle('rd:download-weights', async event => {
+  checkSender(event);
+  if (updater.installing()) throw new Error('工作台正在重启更新。');
+  if (activeGeneration) throw new Error('请等待本次生成完成后再下载。');
+  if (activeDownload) throw new Error('模型文件正在下载，请等待下载完成。');
+  const python = modelWeightsPython();
+
+  const child = spawn(python, ['-B', weightsScript, '--weights-progress'], {
     cwd: modelRoot, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, HF_HOME: path.join(modelRoot, '.hf-cache'), HF_ENDPOINT: 'https://huggingface.co',
       HF_HUB_OFFLINE: '0', TRANSFORMERS_OFFLINE: '0', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
@@ -219,12 +249,14 @@ ipcMain.handle('rd:download-weights', async event => {
   const download = { child, cancelled: false };
   activeDownload = download;
   let reason = 'download';
+  let reused = false;
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
   createInterface({ input: child.stdout }).on('line', line => {
     let message;
     try { message = JSON.parse(line); } catch { return; }
     if (message?.reason) reason = message.reason;
+    if (message?.reused === true) reused = true;
     if (!download.cancelled && ['model', 'encoder'].includes(message?.phase) && !event.sender.isDestroyed()) {
       event.sender.send('rd:weights-progress', message.phase);
     }
@@ -235,7 +267,7 @@ ipcMain.handle('rd:download-weights', async event => {
       child.once('close', resolve);
     });
     if (download.cancelled) return { cancelled: true };
-    if (code === 0) return { complete: true };
+    if (code === 0) return { complete: true, reused };
     if (stderr.trim()) console.warn('Model download failed:', stderr.trim());
     const errors = {
       runtime: '运行环境无法下载模型，请重新安装运行环境后再试。',
@@ -415,6 +447,7 @@ app.whenReady().then(() => {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.loadFile(entry);
+  updater.start();
 });
 app.on('before-quit', () => {
   if (activeDownload) terminateProcessTree(activeDownload.child);

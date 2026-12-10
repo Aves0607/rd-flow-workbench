@@ -8,7 +8,10 @@ from datetime import datetime
 from uuid import uuid4
 from contextlib import contextmanager
 from dataclasses import replace
-from runtime_device import DeviceUnavailable, activate_device, configure_environment, supports_native_bf16
+from unittest.mock import patch
+from runtime_device import (
+    MODEL_WEIGHTS, DeviceUnavailable, activate_device, configure_environment, resolve_weights, supports_native_bf16,
+)
 
 
 MIN_GPU_ENCODER_MEMORY = 10 * 1024 ** 3
@@ -33,16 +36,18 @@ def check_cancel(cancelled):
 
 def load_pipeline(root, runtime, device_index=0, text_device="cpu"):
     configure_environment(root)
+    snapshot = resolve_weights(root)
+    if snapshot is None:
+        raise ValueError("模型文件缺失，请在设置的模型配置中点击下载模型文件。")
     import torch
-    from huggingface_hub.errors import LocalEntryNotFoundError
     from rdflow import Pipeline
 
-    cache = str(root / ".hf-cache" / "hub")
     device, precision, device_name = activate_device(torch, runtime, device_index)
-    try:
-        pipe = Pipeline.load(text_device="cpu", model_device=device, precision=precision, cache_dir=cache)
-    except LocalEntryNotFoundError as error:
-        raise ValueError("模型文件缺失，请在设置的模型配置中点击下载模型文件。") from error
+    encoder_dir = snapshot / "text_encoder"
+    # The upstream loader accepts local drawing weights, but resolves the encoder internally.
+    with patch("rdflow.text._snapshot", return_value=encoder_dir):
+        pipe = Pipeline.load(str(snapshot / MODEL_WEIGHTS), text_device="cpu", model_device=device, precision=precision)
+    pipe.workbench_encoder_dir = encoder_dir
     pipe.workbench_device_name = device_name
     if device == "xpu":
         from rdflow import flow
@@ -56,7 +61,7 @@ def load_pipeline(root, runtime, device_index=0, text_device="cpu"):
         flow.extract_palette = extract_on_cpu
     pipe.workbench_encoder_fallback = False
     if text_device == "auto":
-        enable_gpu_encoder(pipe, root, torch, runtime, device_index)
+        enable_gpu_encoder(pipe, torch, runtime, device_index)
     return pipe
 
 
@@ -76,7 +81,7 @@ def device_failure(error, runtime, phase):
     ))
 
 
-def enable_gpu_encoder(pipe, root, torch, runtime, index):
+def enable_gpu_encoder(pipe, torch, runtime, index):
     family = runtime.split("-", 1)[0]
     if family == "xpu":
         backend = torch.xpu
@@ -103,10 +108,10 @@ def enable_gpu_encoder(pipe, root, torch, runtime, index):
             backend.synchronize()
         pipe.text.register_forward_hook(finish_encoding)
         return
-    restore_cpu_encoder(pipe, root)
+    restore_cpu_encoder(pipe)
 
 
-def restore_cpu_encoder(pipe, root):
+def restore_cpu_encoder(pipe):
     import torch
     from rdflow.text import TextEncoder
 
@@ -114,7 +119,8 @@ def restore_cpu_encoder(pipe, root):
     pipe.text = None
     backend = torch.xpu if pipe.placement.model_device == "xpu" else torch.cuda
     backend.empty_cache()
-    pipe.text = TextEncoder("cpu", cache_dir=str(root / ".hf-cache" / "hub"))
+    with patch("rdflow.text._snapshot", return_value=pipe.workbench_encoder_dir):
+        pipe.text = TextEncoder("cpu")
     pipe.placement = replace(pipe.placement, text_device="cpu")
     pipe.workbench_encoder_fallback = True
 
@@ -303,7 +309,7 @@ def main():
                 check_cancel(cancelled)
                 progress("load")
                 fallback_start = time.perf_counter()
-                restore_cpu_encoder(pipe, root)
+                restore_cpu_encoder(pipe)
                 load_seconds += time.perf_counter() - fallback_start
                 result = generate(root, pipe, options, started, cpu_start, load_seconds, False, progress, cancelled)
         except (PromptTooLong, JobInterrupted) as error:

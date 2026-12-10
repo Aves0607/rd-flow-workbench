@@ -334,6 +334,27 @@ dialog>header .rd-icon {background:transparent;border-color:transparent}
 .rd-settings-nav button[aria-selected=false]:enabled:hover {background:var(--hover);border-color:transparent;color:var(--ink)}
 .rd-settings-nav button[aria-selected=true] {background:var(--tint);border-color:transparent;color:var(--accent);font-weight:600}
 .rd-settings-detail {padding:5px}
+.rd-update-panel {display:grid;align-content:start;gap:16px}
+.rd-update-intro {display:flex;align-items:center;gap:8px}
+.rd-update-intro .rd-text {min-height:0;padding:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.rd-update-intro .rd-text:enabled:hover {color:var(--accent);background:none;border-color:transparent}
+.rd-update-status {display:grid;gap:11px;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--base)}
+.rd-update-status:is([data-state=available],[data-state=ready]) {border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--tint)}
+.rd-update-heading h3 {font-size:16px}
+.rd-update-heading p {margin-top:3px;color:var(--muted);font-size:12px}
+.rd-update-heading p:empty,.rd-update-actions:not(:has(button:not([hidden]))) {display:none}
+.rd-update-versions {display:flex;flex-wrap:wrap;gap:6px 16px}
+.rd-update-versions strong {font-variant-numeric:tabular-nums;color:var(--ink)}
+.rd-update-actions {justify-content:flex-start}
+.rd-update-progress {display:flex;align-items:center;gap:8px}
+.rd-update-progress progress {width:100%;height:7px;accent-color:var(--accent)}
+.rd-update-notes {padding-block:3px;border:1px solid var(--hair);border-radius:8px}
+.rd-update-notes summary {padding-inline:11px}
+.rd-update-notes p {margin:0;padding:2px 11px 9px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.rd-update-auto {border-top:1px solid var(--hair);padding-top:12px}
+.rd-update-auto .rd-switch {display:flex;align-items:center;width:fit-content;gap:8px;font-weight:600}
+.rd-update-auto small {display:block;margin-top:3px}
+.rd-update-dot {width:6px;height:6px;flex:none;margin-inline-start:auto;border-radius:50%;background:var(--accent)}
 .rd-settings-panel {display:grid;gap:15px}
 .rd-model-field {display:grid;gap:6px;font-weight:600}
 .rd-model-field select {font-weight:400}

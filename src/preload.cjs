@@ -3,8 +3,20 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rdFlow', {
   setTheme: mode => ipcRenderer.send('rd:theme', mode),
   setLanguage: locale => ipcRenderer.send('rd:language', locale),
+  updates: {
+    status: () => ipcRenderer.invoke('rd:update-status'),
+    check: () => ipcRenderer.invoke('rd:update-check'),
+    download: () => ipcRenderer.invoke('rd:update-download'),
+    install: () => ipcRenderer.invoke('rd:update-install'),
+    preferences: checked => ipcRenderer.invoke('rd:update-preferences', checked),
+    releases: () => ipcRenderer.invoke('rd:update-releases'),
+    onStatus: callback => {
+      ipcRenderer.on('rd:update-status-changed', (_event, status) => callback(status));
+    }
+  },
   runtimeInfo: () => ipcRenderer.invoke('rd:runtime-info'),
   probeRuntimes: () => ipcRenderer.invoke('rd:probe-runtimes'),
+  weightsStatus: () => ipcRenderer.invoke('rd:weights-status'),
   downloadWeights: () => ipcRenderer.invoke('rd:download-weights'),
   cancelWeightsDownload: () => ipcRenderer.invoke('rd:cancel-weights-download'),
   onWeightsProgress: callback => {

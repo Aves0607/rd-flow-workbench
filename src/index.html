@@ -12,7 +12,7 @@
 <div id="rd-desk" lang="zh-CN">
   <header class="rd-bar"><div class="rd-brand"><img class="rd-mark" src="../assets/icons/rd-icon.png" width="32" height="32" alt="">RD Flow <b>64</b></div><span class="rd-app-label">像素工作台</span>
     <div class="rd-header-actions">
-      <button type="button" class="rd-settings-button" data-settings aria-haspopup="dialog"><i data-lucide="settings-2" aria-hidden="true"></i>设置</button>
+      <button type="button" class="rd-settings-button" data-settings aria-haspopup="dialog"><i data-lucide="settings-2" aria-hidden="true"></i>设置<span class="rd-update-dot" data-update-dot hidden aria-hidden="true"></span></button>
     </div>
   </header>
   <div class="rd-columns">
@@ -272,6 +272,7 @@
         <button id="rd-appearance-tab" type="button" role="tab" aria-controls="rd-appearance-panel" aria-selected="true"><i data-lucide="palette" aria-hidden="true"></i>外观设置</button>
         <button id="rd-model-tab" type="button" role="tab" aria-controls="rd-model-panel" aria-selected="false" tabindex="-1"><i data-lucide="cpu" aria-hidden="true"></i>模型配置</button>
         <button id="rd-assistant-tab" type="button" role="tab" aria-controls="rd-assistant-panel" aria-selected="false" tabindex="-1"><i data-lucide="message-square" aria-hidden="true"></i>提示词助手</button>
+        <button id="rd-update-tab" type="button" role="tab" aria-controls="rd-update-panel" aria-selected="false" tabindex="-1"><i data-lucide="refresh-cw" aria-hidden="true"></i>软件更新<span class="rd-update-dot" data-update-dot hidden aria-hidden="true"></span></button>
       </div>
       <div class="rd-settings-detail rd-dialog-scroll">
         <section id="rd-appearance-panel" class="rd-appearance rd-settings-panel" role="tabpanel" aria-labelledby="rd-appearance-tab">
@@ -300,11 +301,11 @@
           <label class="rd-model-field">文本编码器<select name="textEncoder"><option value="qwen3-vl-4b">model.safetensors</option></select></label>
           <div class="rd-model-download">
             <div class="rd-model-download-actions">
-              <button type="button" data-download-weights aria-describedby="rd-weights-status">下载模型文件</button>
+              <button type="button" data-download-weights aria-describedby="rd-weights-status" disabled>下载模型文件</button>
               <button type="button" data-cancel-weights hidden>取消下载</button>
             </div>
             <progress data-weights-progress aria-label="模型下载进度" hidden></progress>
-            <small id="rd-weights-status" role="status">从官方 Hugging Face 下载模型和文本编码器，首次约 6.8 GB。</small>
+            <small id="rd-weights-status" role="status">正在检查本地模型文件…</small>
           </div>
           <label class="rd-model-field">运行配置<select name="runtime" aria-describedby="rd-runtime-note">
             <option value="auto" selected>自动 · 优先使用 GPU</option>
@@ -365,6 +366,38 @@
             <small id="rd-assistant-thinking-note">推理强度和可显示的推理内容取决于所选模型和 API。</small>
           </div>
         </section>
+        <section id="rd-update-panel" class="rd-update-panel" role="tabpanel" aria-labelledby="rd-update-tab" hidden>
+          <div class="rd-update-intro">
+            <img class="rd-mark" src="../assets/icons/rd-icon.png" width="38" height="38" alt="">
+            <div><h3>RD Flow Workbench</h3><button type="button" class="rd-text" data-update-releases>GitHub 发布记录</button></div>
+          </div>
+          <div class="rd-update-status">
+            <div class="rd-update-heading" role="status">
+              <h3 data-update-title>软件更新</h3>
+              <p data-update-description></p>
+            </div>
+            <div class="rd-update-versions">
+              <small>当前版本 <strong data-update-current></strong></small>
+              <small data-update-target hidden>可更新至 <strong></strong></small>
+            </div>
+            <div class="rd-update-progress" hidden>
+              <progress max="100" value="0" aria-label="更新下载进度"></progress><small></small>
+            </div>
+            <div class="rd-row rd-update-actions">
+              <button type="button" class="rd-save" data-update-download hidden>下载更新</button>
+              <button type="button" class="rd-save" data-update-install hidden>重启并更新</button>
+              <button type="button" data-update-check>检查更新</button>
+            </div>
+          </div>
+          <details class="rd-update-notes" open hidden>
+            <summary><span data-update-notes-title>更新说明</span><i class="rd-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+            <p data-update-notes></p>
+          </details>
+          <div class="rd-update-auto">
+            <label class="rd-switch"><input type="checkbox" role="switch" checked data-update-auto><span class="rd-track" aria-hidden="true"></span>联网时自动检查更新</label>
+            <small>发现新版时提醒，下载和重启由你确认。</small>
+          </div>
+        </section>
       </div>
     </div>
   </dialog>
@@ -396,5 +429,6 @@
 </div>
 <script src="../node_modules/lucide/dist/umd/lucide.min.js"></script>
 <script src="prompt-assistant.js"></script>
+<script src="update-ui.js"></script>
 <script src="renderer.js"></script>
 </body></html>

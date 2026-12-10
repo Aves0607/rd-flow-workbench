@@ -23,7 +23,9 @@
     const tabs = [...dialog.querySelectorAll('[role=tab]')];
     opener.onclick = () => {
       dialog.showModal();
-      tabs.find(tab => tab.getAttribute('aria-selected') === 'true').focus();
+      const active = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
+      active.focus();
+      if (active.id === 'rd-model-tab') void refreshWeightsStatus();
     };
     dialog.querySelector('[data-close-settings]').onclick = () => dialog.close();
     function selectTab(active) {
@@ -33,6 +35,7 @@
         tab.tabIndex = selected ? 0 : -1;
         document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
       }
+      if (active.id === 'rd-model-tab') void refreshWeightsStatus();
     }
     for (const tab of tabs) {
       tab.onclick = () => selectTab(tab);
@@ -120,29 +123,59 @@
     const cancelDownload = dialog.querySelector('[data-cancel-weights]');
     const downloadProgress = dialog.querySelector('[data-weights-progress]');
     const downloadStatus = dialog.querySelector('#rd-weights-status');
+    let checkingWeights = false;
     let downloadRunning = false;
+    let weightsReady = false;
+    function showWeightsReady(message) {
+      weightsReady = true;
+      download.parentElement.hidden = true;
+      text(downloadStatus, message);
+    }
+    async function refreshWeightsStatus() {
+      if (checkingWeights || downloadRunning || !window.rdFlow?.weightsStatus) return;
+      checkingWeights = true;
+      download.disabled = true;
+      downloadStatus.classList.remove('rd-error');
+      if (!weightsReady) text(downloadStatus, '正在检查本地模型文件…');
+      try {
+        weightsReady = await window.rdFlow.weightsStatus();
+        if (weightsReady) showWeightsReady('本地模型和文本编码器已就绪。');
+        else {
+          download.parentElement.hidden = false;
+          download.disabled = false;
+          text(downloadStatus, '从官方 Hugging Face 下载模型和文本编码器，首次约 6.8 GB。');
+        }
+      } catch (error) {
+        weightsReady = false;
+        downloadStatus.classList.add('rd-error');
+        localizeError(downloadStatus, error);
+      } finally {
+        checkingWeights = false;
+      }
+    }
     window.rdFlow?.onWeightsProgress?.(phase => {
       if (!downloadRunning || cancelDownload.disabled) return;
       text(downloadStatus, phase === 'model' ? '正在下载或检查绘图模型…' : '正在下载或检查文本编码器…');
     });
-    download.disabled = !window.rdFlow?.downloadWeights;
     download.onclick = async () => {
+      if (checkingWeights || downloadRunning || weightsReady) return;
       downloadRunning = true;
       download.disabled = true;
       cancelDownload.hidden = false;
       cancelDownload.disabled = false;
       downloadProgress.hidden = false;
       downloadStatus.classList.remove('rd-error');
-      text(downloadStatus, '正在连接官方模型仓库…');
+      text(downloadStatus, '正在检查本地模型文件…');
       try {
         const result = await window.rdFlow.downloadWeights();
-        text(downloadStatus, result.cancelled ? '下载已取消，可以再次下载。' : '模型文件已就绪，可以生成图像。');
+        if (result.cancelled) text(downloadStatus, '下载已取消，可以再次下载。');
+        else showWeightsReady(result.reused ? '本地模型和文本编码器已就绪。' : '模型文件已就绪，可以生成图像。');
       } catch (error) {
         downloadStatus.classList.add('rd-error');
         localizeError(downloadStatus, error);
       } finally {
         downloadRunning = false;
-        download.disabled = false;
+        download.disabled = weightsReady;
         cancelDownload.hidden = true;
         downloadProgress.hidden = true;
       }

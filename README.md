@@ -26,6 +26,10 @@ RD Flow Workbench is a community project that runs Retro Diffusion's [RD Flow 64
 
 The portable ZIP includes Electron, so Node.js is only needed when building or running from source. Setup may reuse an existing RD Flow 64 installation or create an adjacent `rd-flow-64` folder. Model weights are cached in `.hf-cache` under that folder, and generated PNGs are saved to `outputs/workbench`.
 
+To update the Windows portable build, open **Settings → Software Updates**. The app checks GitHub when online. Choose **Download update** and then **Restart and update** when you are ready. Workbench settings, model files, runtimes, and generated images stay in place.
+
+The public v0.1.2 ZIP predates the updater. Download and extract v0.1.3 manually once to enable in-app updates for later releases.
+
 ## Features
 
 - **Generate and color silhouettes.** Create sprites from text or color a silhouette you draw or import.

@@ -110,15 +110,62 @@ def probe_runtime(family):
     return {"devices": devices, "torch": torch.__version__}
 
 
+def complete_safetensors(file):
+    try:
+        with file.open("rb") as stream:
+            header_size = int.from_bytes(stream.read(8), "little")
+            if not 0 < header_size <= 16 * 1024 * 1024:
+                return False
+            header = json.loads(stream.read(header_size))
+            data_size = max(tensor["data_offsets"][1] for name, tensor in header.items() if name != "__metadata__")
+            return data_size > 0 and stream.seek(0, 2) == 8 + header_size + data_size
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return False
+
+
+MODEL_WEIGHTS = "rd-flow-64.safetensors"
+
+
+def resolve_weights(root):
+    repo = root / ".hf-cache" / "hub" / "models--Retro-Diffusion--rd-flow-64"
+    snapshots = repo / "snapshots"
+    candidates = [root]
+    try:
+        ref = (repo / "refs" / "main").read_text(encoding="utf-8").strip()
+        if len(ref) == 40 and all(char in "0123456789abcdef" for char in ref):
+            candidates.append(snapshots / ref)
+    except (OSError, UnicodeError):
+        pass
+    candidates.extend(snapshots.glob("*"))
+    for candidate in dict.fromkeys(candidates):
+        encoder = candidate / "text_encoder"
+        required = (candidate / "config.json", encoder / "config.json",
+                    encoder / "tokenizer_config.json", encoder / "tokenizer.json")
+        try:
+            if not all(file.is_file() and file.stat().st_size > 0 for file in required):
+                continue
+        except OSError:
+            continue
+        if complete_safetensors(candidate / MODEL_WEIGHTS) and complete_safetensors(encoder / "model.safetensors"):
+            return candidate
+    return None
+
+
 def download_weights(report):
+    root = Path.cwd()
+    if resolve_weights(root):
+        return True
     from rdflow.pipeline import _files
     from rdflow.text import _snapshot
 
-    cache = str(Path.cwd() / ".hf-cache" / "hub")
+    cache = str(root / ".hf-cache" / "hub")
     report("model")
     _files(None, cache)
     report("encoder")
     _snapshot(cache)
+    if not resolve_weights(root):
+        raise FileNotFoundError("The downloaded model snapshot is incomplete.")
+    return False
 
 
 def main():
@@ -126,8 +173,11 @@ def main():
     command = sys.argv[1]
     stream_progress = command == "--weights-progress"
     try:
-        if stream_progress:
-            download_weights(lambda phase: print(json.dumps({"phase": phase}), flush=True))
+        if command == "--weights-status":
+            print(json.dumps({"ready": resolve_weights(Path.cwd()) is not None}))
+        elif stream_progress:
+            reused = download_weights(lambda phase: print(json.dumps({"phase": phase}), flush=True))
+            print(json.dumps({"reused": reused}), flush=True)
         elif command == "--weights":
             download_weights(lambda phase: print(f"Downloading {phase} files...", flush=True))
             print("Model weights are ready.")
