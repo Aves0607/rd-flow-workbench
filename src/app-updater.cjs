@@ -59,7 +59,7 @@ function openDownload(net, url, signal) {
   });
 }
 
-function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBusy }) {
+function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBusy, restartArgs = [] }) {
   const currentVersion = app.getVersion();
   const installDir = path.dirname(process.execPath);
   const supported = process.platform === 'win32' && process.arch === 'x64' && app.isPackaged &&
@@ -232,7 +232,8 @@ function registerAppUpdater({ app, ipcMain, net, shell, checkSender, send, isBus
       app.relaunch({execPath:powershell, args:[
         '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', helper,
         '-InstallDir', installDir, '-Archive', archive, '-ResultFile', resultFile,
-        '-ExpectedHash', release.asset.digest.slice(7), '-ExpectedVersion', release.tag.replace(/^v/, '')
+        '-ExpectedHash', release.asset.digest.slice(7), '-ExpectedVersion', release.tag.replace(/^v/, ''),
+        '-RestartArgumentsJson', JSON.stringify(restartArgs)
       ]});
       app.quit();
     } catch {

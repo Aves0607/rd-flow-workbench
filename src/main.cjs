@@ -16,7 +16,34 @@ const { createRuntimeManager, modes } = require('./runtime-manager.cjs');
 const { supported, translate } = require('./i18n-messages.js');
 
 const appRoot = app.getAppPath();
-
+const userDataOverride = process.argv.find(argument => argument.startsWith('--rd-flow-user-data='))?.split('=').slice(1).join('=');
+if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+  const legacyProfile = app.getPath('userData');
+  const localProfile = userDataOverride || path.join(process.env.LOCALAPPDATA, 'RD Flow Workbench');
+  try {
+    if (!userDataOverride && !fs.existsSync(localProfile) && fs.existsSync(legacyProfile)) {
+      try {
+        fs.cpSync(legacyProfile, localProfile, { recursive: true, filter: source =>
+          !/(?:^|\\)(?:Cache|Code Cache|GPUCache|DawnCache|GrShaderCache|ShaderCache)(?:\\|$)/i.test(source) });
+      } catch (error) { console.warn('Unable to migrate the previous workbench profile:', error.message); }
+    }
+    fs.mkdirSync(localProfile, { recursive: true });
+    app.setPath('userData', localProfile);
+  } catch (error) {
+    console.warn('Unable to prepare the local workbench profile:', error.message);
+  }
+}
+const argumentValue = name => process.argv.find(argument => argument.startsWith(name + '='))?.slice(name.length + 1);
+const probeFileArg = argumentValue('--rd-flow-probe-file');
+const frontendMode = argumentValue('--rd-flow-mode') || 'electron';
+if (!process.argv.includes('--no-sandbox') && !probeFileArg) {
+  try {
+    const supportFile = path.join(app.getPath('userData'), 'frontend-support.json');
+    const support = JSON.parse(fs.readFileSync(supportFile, 'utf8'));
+    const mode = support.modes?.[frontendMode];
+    if (mode?.noSandbox === true || mode?.engineNoSandbox === true) app.commandLine.appendSwitch('no-sandbox');
+  } catch { /* Installation support checks have not run yet. */ }
+}
 function findModelRoot() {
   for (let dir = appRoot; dir !== path.dirname(dir); dir = path.dirname(dir)) {
     for (const candidate of [dir, path.join(dir, 'rd-flow-64')]) {
@@ -45,12 +72,14 @@ function checkSender(event) {
   if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame ||
       event.senderFrame.url !== entryUrl) throw new Error('无效的窗口请求。');
 }
+
+function sendUi(channel, payload) {
+  if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
+}
 registerPromptAssistant(checkSender, maxPromptChars);
 const updater = registerAppUpdater({
   app, ipcMain, net, shell, checkSender,
-  send: status => {
-    if (window && !window.isDestroyed()) window.webContents.send('rd:update-status-changed', status);
-  },
+  send: status => sendUi('rd:update-status-changed', status),
   isBusy: () => Boolean(activeGeneration || activeDownload)
 });
 
@@ -107,7 +136,7 @@ function startWorker({ python, runtime, index }) {
     catch { fail(new Error('无法读取模型返回的图像。')); return; }
     if (message[1] === 'RD_PROGRESS') {
       current.pending.phase = result.phase;
-      if (!window.isDestroyed()) window.webContents.send('rd:progress', result);
+    sendUi('rd:progress', result);
       return;
     }
     const { resolve } = current.pending;
@@ -160,12 +189,10 @@ async function generate(input) {
   activeGeneration = job;
   const failedRuntimes = [];
   try {
-    if (!window.isDestroyed()) window.webContents.send('rd:progress', { phase: 'detect' });
+    sendUi('rd:progress', { phase: 'detect' });
     for await (const candidate of runtimes.candidates(options.runtime)) {
       if (job.cancelled) return { cancelled: true };
-      if (failedRuntimes.length && !window.isDestroyed()) {
-        window.webContents.send('rd:progress', { phase: 'fallback', runtime: candidate.runtime });
-      }
+      if (failedRuntimes.length) sendUi('rd:progress', { phase: 'fallback', runtime: candidate.runtime });
       let result;
       try { result = await runWorker(candidate, options, job.cancelFile); }
       catch (error) {
@@ -212,10 +239,10 @@ ipcMain.handle('rd:probe-runtimes', event => {
 });
 function modelWeightsPython() {
   if (!fs.existsSync(path.join(modelRoot, 'rdflow', 'pipeline.py'))) {
-    throw new Error('请先运行 Install RD Flow Runtime.cmd 安装官方推理源码和运行环境，然后重启工作台。');
+    throw new Error('请先运行 install_requirements_and_test_environment.cmd 安装官方推理源码和运行环境，然后重启工作台。');
   }
   const python = runtimes.weightsPython();
-  if (!python) throw new Error('请先运行 Install RD Flow Runtime.cmd 安装运行环境。');
+  if (!python) throw new Error('请先运行 install_requirements_and_test_environment.cmd 安装运行环境。');
   return python;
 }
 
@@ -437,6 +464,30 @@ ipcMain.handle('rd:save', async (event, name, png, originalPng) => {
 });
 
 app.whenReady().then(() => {
+  if (probeFileArg) {
+    // Probe with the same visible-window code path a real double-click uses.
+    // A hidden BrowserWindow can suppress renderer initialization, which made
+    // the probe report "界面加载超时" even when the workbench opened normally.
+    // Keep the window off-screen so the check stays unobtrusive.
+    window = new BrowserWindow({ width: 900, height: 700, autoHideMenuBar: true,
+      x: -2000, y: -2000, focusable: false, skipTaskbar: true,
+      webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,
+        sandbox: true, nodeIntegration: false } });
+    const finish = result => {
+      try { fs.writeFileSync(probeFileArg, JSON.stringify(result)); } catch {}
+      app.quit();
+    };
+    const timeout = setTimeout(() => finish({ ok: false, error: '页面启动超时（可能未触发 did-finish-load）。' }), 20_000);
+    window.webContents.once('did-finish-load', () => { clearTimeout(timeout); finish({ ok: true }); });
+    window.webContents.once('did-fail-load', (_event, code, description) => {
+      clearTimeout(timeout); finish({ ok: false, error: description || String(code) });
+    });
+    window.webContents.on('render-process-gone', (_event, details) => {
+      clearTimeout(timeout); finish({ ok: false, error: '渲染进程退出：' + (details?.reason || 'unknown') });
+    });
+    window.loadFile(entry);
+    return;
+  }
   window = new BrowserWindow({
     width: 1140, height: 820, minWidth: 580, minHeight: 500, autoHideMenuBar: true,
     icon: path.join(appRoot, 'assets', 'icons', 'rd-icon.png'),

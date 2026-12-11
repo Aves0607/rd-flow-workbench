@@ -1,4 +1,7 @@
 /desktop/
+/launchers/bin/
+/launchers/obj/
+/launchers/.verify-out/
 /node_modules/
 /outputs/
 /.hf-cache/

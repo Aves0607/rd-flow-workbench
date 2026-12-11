@@ -2,9 +2,11 @@
 
 安装脚本默认复用工作台附近的官方源码，或在工作台目录旁下载官方源码到 `rd-flow-64`。若源码放在其他位置，将 `RD_FLOW_HOME` 设为包含 `rdflow\pipeline.py` 的目录，再从设置该变量的终端安装并启动。各运行环境共用推理源码目录下的 `.hf-cache`。
 
-1. 双击 `Install RD Flow Runtime.cmd` 开始自动安装。脚本复用已有的 64 位 Python 3.12 或 3.13，缺失时从 Python.org 下载。CPU 环境会独立安装。GPU 后端根据检测到的显卡安装，并实际执行一次张量运算验证。
+1. 双击 `install_requirements_and_test_environment.cmd` 开始自动安装。脚本复用已有的 64 位 Python 3.12 或 3.13，缺失时从 Python.org 下载。CPU 环境会独立安装。GPU 后端根据检测到的显卡安装，并实际执行一次张量运算验证。随后会实际启动检测 Electron、WebView2 和默认浏览器 WebUI，并将结果写入 `frontend-support.json`。
 2. 脚本从官方 Hugging Face 仓库下载共享的绘图模型和文本编码器。首次权重下载约 6.8 GB，重试时会复用缓存。
-3. 安装完成后，在 **设置 → 模型配置** 检测设备并切换后端。若需只安装某个环境，可用 `.\Install RD Flow Runtime.cmd` 的 `-Backend` 参数，取值为 `cpu`、`cuda`、`cuda-legacy`、`xpu`、`rocm` 或 `weights`。
+3. 安装完成后，运行 `RD Flow 64 Launcher.exe` 选择 Electron、WebView2 或 WebUI。失败的前端会在列表里标出原因；也可直接运行 WebView2 或 WebUI 启动器。模型设备仍可在 **设置 → 模型配置** 中切换。若需只安装某个环境，可用安装脚本的 `-Backend` 参数，取值为 `cpu`、`cuda`、`cuda-legacy`、`xpu`、`rocm` 或 `weights`。
+
+WebView2 和 WebUI 使用独立 Python 本机服务，不会启动 Electron。服务进程由 `.venv` CPU 环境运行，并通过已检测的 CPU/GPU Python 环境启动常驻推理 worker；服务只监听 `127.0.0.1`。安装器会分别启动服务、浏览器和 WebView2 页面验证连接，因此这两种前端不会因 Electron 初始化失败而一起不可用。
 
 | 方案 | 运行环境目录 | 适用设备 |
 | --- | --- | --- |

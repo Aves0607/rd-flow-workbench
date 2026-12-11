@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$ResultFile,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedHash,
-    [Parameter(Mandatory)][ValidatePattern('^\d{1,8}\.\d{1,8}\.\d{1,8}$')][string]$ExpectedVersion
+    [Parameter(Mandatory)][ValidatePattern('^\d{1,8}\.\d{1,8}\.\d{1,8}$')][string]$ExpectedVersion,
+    [string]$RestartArgumentsJson = '[]'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +26,9 @@ $runtimeFiles = @(
     'icudtl.dat', 'LICENSE', 'LICENSES.chromium.html', 'resources.pak', 'snapshot_blob.bin',
     'v8_context_snapshot.bin', 'vk_swiftshader_icd.json', 'vk_swiftshader.dll', 'vulkan-1.dll',
     'WORKBENCH-LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'README.md', 'README.zh-CN.md',
-    'Install RD Flow Runtime.cmd', 'scripts/install-runtime.ps1', 'docs/rd-flow-mit.txt', 'docs/windows-runtime.md'
+    'RD Flow 64 Launcher.exe', 'RD Flow 64 WebView2.exe', 'RD Flow 64 WebUI.exe',
+    'WebView2Loader.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt', 'rd-icon.ico',
+    'install_requirements_and_test_environment.cmd', 'scripts/install-runtime.ps1', 'docs/rd-flow-mit.txt', 'docs/windows-runtime.md'
 )
 
 function Test-ManagedFile([string]$Name) {
@@ -100,7 +103,8 @@ try {
         }
     } finally { $zip.Dispose() }
 
-    foreach ($required in @($exeName, 'resources/app/package.json', 'resources/app/src/main.cjs', 'resources/app/updater/apply-update.ps1')) {
+    foreach ($required in @($exeName, 'RD Flow 64 Launcher.exe', 'RD Flow 64 WebView2.exe', 'RD Flow 64 WebUI.exe',
+        'WebView2Loader.dll', 'resources/app/package.json', 'resources/app/src/main.cjs', 'resources/app/updater/apply-update.ps1')) {
         if (!$entries.Contains($required)) { throw "The update is missing a required program file: $required" }
     }
     $manifestPath = 'resources/app/package.json'
@@ -114,6 +118,25 @@ try {
     if ($previous.name -eq $manifest.name -and $previous.productName -eq 'RD Flow 64') {
         $manifest.productName = $previous.productName
         [IO.File]::WriteAllText((Join-Path $staging $manifestPath), ($manifest | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+    }
+
+    # WebView2 and WebUI keep the mode selector process alive as their host.
+    # The selected frontend host exits first; wait until it has released its EXE.
+    $launcher = Join-Path $install 'RD Flow 64 Launcher.exe'
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ($true) {
+        $launcherRunning = $false
+        foreach ($process in (Get-Process -Name 'RD Flow 64 Launcher' -ErrorAction SilentlyContinue)) {
+            try {
+                if ([IO.Path]::GetFullPath($process.Path).Equals($launcher, [StringComparison]::OrdinalIgnoreCase)) {
+                    $launcherRunning = $true
+                    break
+                }
+            } catch { $launcherRunning = $true; break }
+        }
+        if (-not $launcherRunning) { break }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The frontend host did not close in time to update its launcher.' }
+        Start-Sleep -Milliseconds 250
     }
 
     $order = @($entries | Where-Object { $_ -ne $exeName -and $_ -ne $manifestPath }) + @($manifestPath, $exeName)
@@ -132,8 +155,25 @@ try {
             $changed.Add(@{ target = $destination; backup = $null })
         }
     }
+    # Retire the pre-rename installer in a rollback-safe way.
+    $obsoleteInstaller = Join-Path $install 'Install RD Flow Runtime.cmd'
+    if ([IO.File]::Exists($obsoleteInstaller)) {
+        $oldInstallerBackup = Join-Path $backup 'Install RD Flow Runtime.cmd'
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($oldInstallerBackup)) | Out-Null
+        $changed.Add(@{ target = $obsoleteInstaller; backup = $oldInstallerBackup })
+        [IO.File]::Move($obsoleteInstaller, $oldInstallerBackup)
+    }
     Write-Result $false ''
-    Start-Process -FilePath $exe -WorkingDirectory $install
+    # Support checks are machine-specific; regenerate them after replacing the
+    # runtime and UI files, and never ship a build machine's result in the ZIP.
+    $launcher = Join-Path $install 'RD Flow 64 Launcher.exe'
+    $supportFile = Join-Path $env:LOCALAPPDATA 'RD Flow Workbench\frontend-support.json'
+    Remove-Item -LiteralPath $supportFile -Force -ErrorAction SilentlyContinue
+    try {
+        Start-Process -FilePath $launcher -ArgumentList @('--test-frontends', ('"' + $supportFile + '"')) `
+            -WorkingDirectory $install -WindowStyle Hidden -Wait | Out-Null
+    } catch { }
+    Start-Process -FilePath $launcher -WorkingDirectory $install
 } catch {
     $failure = $_.Exception.Message
     for ($index = $changed.Count - 1; $index -ge 0; $index--) {
@@ -156,7 +196,12 @@ try {
     if ($keepBackup) { $failure += ' Backup directory: ' + $backup }
     try { Write-Result $true $failure } catch { }
     if ($lock -and !$keepBackup -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
-        Start-Process -FilePath $exe -WorkingDirectory $install
+        $launcher = Join-Path $install 'RD Flow 64 Launcher.exe'
+        if (Test-Path -LiteralPath $launcher -PathType Leaf) {
+            Start-Process -FilePath $launcher -WorkingDirectory $install
+        } else {
+            Start-Process -FilePath $exe -WorkingDirectory $install
+        }
     }
     exit 1
 } finally {

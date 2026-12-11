@@ -33,8 +33,12 @@
 ## 快速开始
 
 1. 从[最新版本](https://github.com/Aves0607/rd-flow-workbench/releases/latest)下载 **Windows x64 ZIP**，完整解压到有写入权限的文件夹。
-2. 双击 `Install RD Flow Runtime.cmd`。脚本会准备官方推理源码、按需安装 Python、独立安装 CPU 环境，并检测和验证适用的 GPU 后端。随后从 [Hugging Face](https://huggingface.co/Retro-Diffusion/rd-flow-64) 下载共用的绘图模型和文本编码器。首次下载权重约 **6.8 GB**，Python 和 PyTorch 需要额外磁盘空间。
-3. 双击**与安装脚本同一层**的 `RD Flow 64 Workbench.exe`。以后直接打开该 EXE。在 **设置 → 模型配置** 中选择 CPU 或通过检测的 GPU。
+2. 双击 `install_requirements_and_test_environment.cmd`。脚本会准备官方推理源码、按需安装 Python、独立安装 CPU 环境，并检测和验证适用的 GPU 后端。随后从 [Hugging Face](https://huggingface.co/Retro-Diffusion/rd-flow-64) 下载共用的绘图模型和文本编码器。首次下载权重约 **6.8 GB**，Python 和 PyTorch 需要额外磁盘空间。
+3. 运行 `RD Flow 64 Launcher.exe`，选择 **Electron**、**WebView2** 或 **WebUI**。安装器会实际检查本机各前端能否启动，并标出失败的选项；启动器会记住上次选择。在 **设置 → 模型配置** 中选择 CPU 或通过检测的 GPU。
+
+ZIP 还包含独立的 `RD Flow 64 WebView2.exe` 和 `RD Flow 64 WebUI.exe`。这两种方式不会启动 Electron：独立 Python 进程会在本机回环地址提供页面和 API，并通过所选的常驻模型进程完成生成。WebUI 会在默认浏览器打开工作台，同时保留一个标题为 **RD Flow 64 后端服务** 的命令行窗口；关闭该窗口即停止服务。关闭浏览器标签页或刷新页面都不受影响。因此，即使 Electron 无法初始化，也可以使用 WebView2 或 WebUI。
+
+选择 Electron 时仍使用随包附带的 Electron。独立服务由已安装的 CPU Python 环境承载；图片推理仍按 **设置 → 模型配置** 中选择的 CPU 或 GPU 环境运行。
 
 便携包已包含 Electron，Node.js 只在从源码启动或构建时需要。安装器会尝试复用已有的 RD Flow 64 目录，也可以在解压目录旁创建 `rd-flow-64`。权重缓存在推理源码目录下的 `.hf-cache`，生成的 PNG 保存在该目录下的 `outputs/workbench`。
 
@@ -63,15 +67,15 @@
 
 ## 从源码运行
 
-在 Windows x64 上安装 Node.js 22.12 或更新版本。从仓库根目录运行环境安装脚本，再安装应用依赖并启动：
+在 Windows x64 上安装 Node.js 22.12 或更新版本，以及 .NET 10 SDK。从仓库根目录运行环境安装脚本，再安装应用依赖并启动：
 
 ```powershell
-& '.\Install RD Flow Runtime.cmd'
+& '.\install_requirements_and_test_environment.cmd'
 npm.cmd ci
 npm.cmd start
 ```
 
-安装 Node.js 依赖后可运行 `Build RD Flow.bat` 构建便携版。产物位于 `desktop/`，可用 `Start RD Flow.cmd` 或 `desktop/RD Flow 64 Workbench.exe` 启动。
+安装 Node.js 依赖后可运行 `Build RD Flow.bat` 构建便携版和三个启动器。构建 Windows 启动器还需要 **.NET 10 SDK** 和 Windows .NET Framework C# 编译器（`csc.exe`）。产物位于 `desktop/`，包含 Electron、WebView2、WebUI 和总启动器。启动应用时直接运行 `desktop/RD Flow 64 Launcher.exe`，它会打开前端选择器。
 
 ## 许可与鸣谢
 

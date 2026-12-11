@@ -162,6 +162,33 @@ function Test-Runtime([string]$Runtime) {
     finally { Pop-Location }
 }
 
+function Test-FrontendSupport {
+    $launcherDirectory = if (Test-Path -LiteralPath (Join-Path $workbench 'RD Flow 64 Launcher.exe') -PathType Leaf) {
+        $workbench
+    } else { Join-Path $workbench 'desktop' }
+    $launcher = Join-Path $launcherDirectory 'RD Flow 64 Launcher.exe'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        Write-Warning 'Frontend launchers were not found. Build the Windows package again to include Electron, WebView2, WebUI and the combined launcher.'
+        return
+    }
+    $reportPath = Join-Path $env:LOCALAPPDATA 'RD Flow Workbench\frontend-support.json'
+    Write-Host 'Checking Electron, WebView2 and the default browser against this Windows installation...'
+    try {
+        $probe = Start-Process -FilePath $launcher -ArgumentList @('--test-frontends', ('"' + $reportPath + '"')) `
+            -WorkingDirectory $launcherDirectory -WindowStyle Hidden -Wait -PassThru
+        if ($probe.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+            Write-Warning 'The frontend compatibility check did not produce a report.'
+            return
+        }
+        $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+        foreach ($name in 'electron', 'webview2', 'webui') {
+            $item = $report.modes.$name
+            $state = if ($item.supported) { 'Available' } else { 'Unavailable' }
+            Write-Host ('  ' + $name + ': ' + $state + ' — ' + $item.message)
+        }
+    } catch { Write-Warning ('Frontend compatibility check failed: ' + $_.Exception.Message) }
+}
+
 function Find-GpuFamilies {
     try { $adapters = Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop }
     catch { Write-Warning 'Windows could not enumerate the display adapters. Continuing with CPU.'; return }
@@ -243,7 +270,7 @@ function Save-ModelWeights([string]$Executable) {
 if ($Backend -eq 'weights') {
     foreach ($candidate in 'cpu', 'cuda', 'cuda-legacy', 'xpu', 'rocm') {
         $pythonPath = Get-RuntimePython $candidate
-        if (Test-Path -LiteralPath $pythonPath -PathType Leaf) { Save-ModelWeights $pythonPath; return }
+        if (Test-Path -LiteralPath $pythonPath -PathType Leaf) { Save-ModelWeights $pythonPath; Test-FrontendSupport; return }
     }
     throw 'Install a CPU or GPU runtime before downloading model weights.'
 }
@@ -251,6 +278,7 @@ if ($Backend -eq 'weights') {
 if ($Backend -ne 'auto') {
     Install-Runtime $Backend
     if (-not (Test-Runtime $Backend)) { throw "The $Backend environment could not pass the runtime check." }
+    Test-FrontendSupport
     return
 }
 
@@ -277,6 +305,7 @@ foreach ($family in (Find-GpuFamilies)) {
     if ($ready) { $verifiedGpus += $ready }
 }
 
+Test-FrontendSupport
 Save-ModelWeights (Get-RuntimePython 'cpu')
 $available = (@('cpu') + $verifiedGpus) -join ', '
 Write-Host "Setup complete. Verified runtimes: $available."

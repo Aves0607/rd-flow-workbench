@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-accent="amber">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RD Flow Workbench 软件更新预览</title>
+  <link rel="stylesheet" href="../src/workbench.css">
+  <style>
+    .preview-header {position:relative;z-index:2}
+    .preview-brand {display:flex;align-items:center;gap:8px}
+    .preview-workspace {display:grid;grid-template-columns:34% 1fr;height:calc(100dvh - 62px);overflow:hidden}
+    .preview-sidebar {background:var(--paper);border-right:1px solid var(--hair);padding:22px}
+    .preview-sidebar textarea {width:100%;margin-top:7px;resize:none}
+    .preview-canvas {margin:24px;border:1px solid var(--line);border-radius:10px;background:radial-gradient(circle,var(--dot) .8px,transparent 1px) 0 0 / 12px 12px,var(--stage)}
+    .preview-backdrop {position:fixed;inset:0;background:#14141970;backdrop-filter:blur(3px);z-index:3}
+    .preview-settings {position:fixed;inset:0 0 48px;margin:auto;height:min(580px,calc(100dvh - 82px));z-index:4}
+    #settings-title:focus {outline:none}
+    .preview-nav-icon {display:inline-grid;place-items:center;width:16px;height:16px;flex:none;color:inherit;font-size:16px}
+    .update-mark {display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-inline-start:auto}
+    .update-panel {display:grid;gap:16px;align-content:start}
+    .update-intro {display:flex;align-items:center;gap:11px}
+    .update-intro img {image-rendering:pixelated}
+    .update-intro h3 {font-size:15px}
+    .update-intro a {color:var(--muted);font-size:12px;text-underline-offset:3px}
+    .update-intro a:hover {color:var(--accent)}
+    .update-status {display:grid;gap:11px;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--base)}
+    .update-status[data-state=available],.update-status[data-state=ready] {border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--tint)}
+    .update-status-heading {display:grid;gap:3px}
+    .update-status-heading h3 {font-size:16px}
+    .update-status-heading p,.update-auto small {color:var(--muted);font-size:12px}
+    .update-versions {display:flex;flex-wrap:wrap;gap:6px 16px}
+    .update-versions strong {font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+    .update-actions {justify-content:flex-start}
+    .update-actions button {min-height:34px}
+    .update-progress {width:100%;height:7px;accent-color:var(--accent)}
+    .update-notes {padding-block:3px;border:1px solid var(--hair);border-radius:8px}
+    .update-notes summary {padding-inline:11px}
+    .update-notes ul {margin:0;padding:2px 12px 9px 28px;color:var(--muted)}
+    .update-auto {border-top:1px solid var(--hair);padding-top:12px}
+    .update-auto .rd-switch {display:flex;align-items:center;width:fit-content;gap:8px;font-weight:600}
+    .update-auto small {display:block;margin-top:3px}
+    .preview-controls {position:fixed;z-index:5;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px;background:var(--paper);border-top:1px solid var(--hair)}
+    .preview-controls select {width:auto;min-width:108px;min-height:31px;padding-block:2px}
+    .placeholder-panel p {color:var(--muted);margin-top:8px}
+    @media (max-width:520px) {
+      .preview-settings {width:calc(100% - 20px)}
+      .preview-canvas {margin:12px}
+      .preview-sidebar {padding:12px}
+      .update-status {padding:10px}
+      .update-intro img {width:30px;height:30px}
+    }
+  </style>
+</head>
+<body>
+  <header class="rd-bar preview-header">
+    <div class="rd-brand preview-brand"><img class="rd-mark" src="../assets/icons/rd-icon.png" width="32" height="32" alt="">RD Flow <b>64</b></div>
+    <span class="rd-app-label">像素工作台</span>
+    <button class="rd-settings-button" type="button" id="open-settings">设置 <span class="update-mark" data-update-mark aria-hidden="true"></span></button>
+  </header>
+  <main class="preview-workspace" inert aria-hidden="true">
+    <div class="preview-sidebar"><h3>提示词</h3><textarea placeholder="请用英文描述画面"></textarea></div>
+    <div class="preview-canvas"></div>
+  </main>
+  <div class="preview-backdrop" id="backdrop"></div>
+  <dialog class="rd-settings preview-settings" id="settings" aria-labelledby="settings-title">
+    <header class="rd-row">
+      <h2 id="settings-title" tabindex="-1" autofocus>设置</h2>
+      <button type="button" class="rd-icon" id="close-settings" aria-label="关闭设置">×</button>
+    </header>
+    <div class="rd-settings-layout">
+      <nav class="rd-settings-nav rd-dialog-scroll" aria-label="设置分类">
+        <button type="button" aria-selected="false"><span class="preview-nav-icon" aria-hidden="true">◈</span>外观设置</button>
+        <button type="button" aria-selected="false"><span class="preview-nav-icon" aria-hidden="true">▣</span>模型配置</button>
+        <button type="button" aria-selected="false"><span class="preview-nav-icon" aria-hidden="true">▫</span>提示词助手</button>
+        <button type="button" aria-selected="true" id="update-tab"><span class="preview-nav-icon" aria-hidden="true">↻</span>软件更新<span class="update-mark" data-update-mark aria-hidden="true"></span></button>
+      </nav>
+      <div class="rd-settings-detail rd-dialog-scroll">
+        <section class="update-panel" id="updates" aria-label="软件更新">
+          <div class="update-intro">
+            <img src="../assets/icons/rd-icon.png" width="38" height="38" alt="">
+            <div><h3>RD Flow Workbench</h3><a href="https://github.com/Aves0607/rd-flow-workbench/releases" target="_blank" rel="noopener">GitHub 发布记录</a></div>
+          </div>
+          <section class="update-status" id="status-card">
+            <div class="update-status-heading" role="status">
+              <h3 id="status-title"></h3>
+              <p id="status-description"></p>
+            </div>
+            <div class="update-versions">
+              <small>当前版本 <strong id="current-version">v0.1.2</strong></small>
+              <small id="new-version">可更新至 <strong>v0.1.3</strong></small>
+            </div>
+            <progress class="update-progress" id="progress" max="100" value="0" aria-label="更新下载进度" hidden></progress>
+            <div class="rd-row update-actions">
+              <button type="button" class="rd-save" id="update-button">下载更新</button>
+              <button type="button" id="check-button">检查更新</button>
+            </div>
+          </section>
+          <details class="update-notes" id="release-notes" open>
+            <summary>v0.1.3 更新说明<span class="rd-chevron" aria-hidden="true">⌄</span></summary>
+            <ul><li>复用本地已下载的完整模型和文本编码器。</li><li>设置中可查看本地模型状态。</li></ul>
+          </details>
+          <div class="update-auto">
+            <label class="rd-switch"><input type="checkbox" role="switch" checked><span class="rd-track" aria-hidden="true"></span>联网时自动检查更新</label>
+            <small>发现新版时提醒，下载和重启由你确认。</small>
+          </div>
+        </section>
+        <section class="placeholder-panel" id="other-settings" hidden>
+          <h3 id="other-title"></h3><p>此原型展示软件更新。<button type="button" class="rd-text" id="back-updates">返回软件更新</button></p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+  <aside class="preview-controls" aria-label="原型控制">
+    <small>界面原型</small>
+    <label for="scenario">演示状态</label>
+    <select id="scenario">
+      <option value="available">发现新版</option>
+      <option value="current">已是最新版</option>
+      <option value="offline">离线</option>
+      <option value="error">检查失败</option>
+      <option value="ready">下载完成</option>
+    </select>
+    <button type="button" id="theme">浅色</button>
+  </aside>
+  <script>
+    const byId = id => document.getElementById(id);
+    const settings = byId("settings");
+    const scenario = byId("scenario");
+    const progress = byId("progress");
+    const action = byId("update-button");
+    const check = byId("check-button");
+    const notes = byId("release-notes");
+    const tabs = [...settings.querySelectorAll(".rd-settings-nav button")];
+    const text = {
+      available: ["发现新版本", "下载后可选择何时重启并应用更新。"],
+      current: ["已是最新版本", "当前工作台已是 GitHub 上的最新正式版。"],
+      offline: ["当前未联网", "联网后会再次检查，也可以手动重试。"],
+      error: ["暂时无法检查更新", "无法连接 GitHub。请稍后重试。"],
+      checking: ["正在检查更新", "正在查看 GitHub 的最新正式版。"],
+      downloading: ["正在下载更新", "下载完成后，你可以选择何时重启。"],
+      ready: ["更新已准备好", "重启工作台以应用新版本。"]
+    };
+    let state = "available";
+    let installed = "v0.1.2";
+    let pending;
+    function render() {
+      const offered = ["available", "downloading", "ready"].includes(state);
+      byId("status-card").dataset.state = state;
+      byId("status-title").textContent = text[state][0];
+      byId("status-description").textContent = text[state][1];
+      byId("current-version").textContent = installed;
+      byId("new-version").hidden = !offered;
+      notes.hidden = !offered;
+      progress.hidden = state !== "downloading";
+      action.hidden = !["available", "ready"].includes(state);
+      action.textContent = state === "ready" ? "重启并更新" : "下载更新";
+      check.hidden = state === "ready";
+      check.disabled = ["checking", "downloading"].includes(state);
+      check.textContent = state === "checking" ? "检查中…" : ["offline", "error"].includes(state) ? "重试" : "检查更新";
+      for (const mark of document.querySelectorAll("[data-update-mark]")) mark.hidden = !offered;
+    }
+    function selectTab(tab) {
+      for (const item of tabs) item.setAttribute("aria-selected", String(item === tab));
+      const isUpdate = tab.id === "update-tab";
+      byId("updates").hidden = !isUpdate;
+      byId("other-settings").hidden = isUpdate;
+      if (!isUpdate) byId("other-title").textContent = tab.textContent.trim().slice(1);
+    }
+    for (const tab of tabs) tab.onclick = () => selectTab(tab);
+    byId("back-updates").onclick = () => selectTab(byId("update-tab"));
+    function openSettings() {
+      if (!settings.open) settings.show();
+      byId("backdrop").hidden = false;
+      selectTab(byId("update-tab"));
+    }
+    byId("open-settings").onclick = openSettings;
+    byId("close-settings").onclick = () => settings.close();
+    settings.onclose = () => { byId("backdrop").hidden = true; };
+    byId("backdrop").onclick = () => settings.close();
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && settings.open) settings.close();
+    });
+    scenario.onchange = () => {
+      clearInterval(pending);
+      state = scenario.value;
+      installed = state === "current" ? "v0.1.3" : "v0.1.2";
+      openSettings();
+      render();
+    };
+    check.onclick = () => {
+      state = "checking";
+      render();
+      pending = setTimeout(() => {
+        state = scenario.value;
+        render();
+      }, 650);
+    };
+    action.onclick = () => {
+      if (state === "ready") {
+        installed = "v0.1.3";
+        state = scenario.value = "current";
+        render();
+        return;
+      }
+      state = "downloading";
+      progress.value = 0;
+      render();
+      pending = setInterval(() => {
+        progress.value += 10;
+        if (progress.value < 100) return;
+        clearInterval(pending);
+        state = scenario.value = "ready";
+        render();
+      }, 150);
+    };
+    byId("theme").onclick = () => {
+      const dark = document.documentElement.dataset.theme === "dark";
+      document.documentElement.dataset.theme = dark ? "light" : "dark";
+      byId("theme").textContent = dark ? "深色" : "浅色";
+    };
+    const initialScenario = new URLSearchParams(location.search).get("state");
+    if ([...scenario.options].some(option => option.value === initialScenario)) {
+      scenario.value = initialScenario;
+      scenario.onchange();
+    } else {
+      openSettings();
+      render();
+    }
+  </script>
+</body>
+</html>

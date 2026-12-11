@@ -94,7 +94,7 @@ function createRuntimeManager(root, backend) {
     const cpu = await inspectFamily('cpu');
     const selected = pick(cpu, 'fp32');
     if (selected) yield selected;
-    else throw new Error('找不到可用的 CPU 运行环境。' + cpu.error + ' 请先运行 Install RD Flow Runtime.cmd。');
+    else throw new Error('找不到可用的 CPU 运行环境。' + cpu.error + ' 请先运行 install_requirements_and_test_environment.cmd。');
   }
 
   return {
