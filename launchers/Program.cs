@@ -37,7 +37,13 @@ internal static class Program
             else
             {
                 if (!FrontendSupport.HasCompleteReport()) Application.Run(new SupportCheckForm());
-                Application.Run(new LauncherForm());
+                string? modeToLaunch = null;
+                using (var launcher = new LauncherForm())
+                {
+                    if (launcher.ShowDialog() == DialogResult.OK)
+                        modeToLaunch = launcher.ModeToLaunch;
+                }
+                if (modeToLaunch is not null) FrontendHost.Start(modeToLaunch);
             }
             return 0;
         }
@@ -189,12 +195,16 @@ internal sealed class LauncherForm : Form
 {
     private readonly ComboBox select = new();
     private readonly Label info = new();
+    private readonly Label modeLabel = new();
+    private readonly Panel statusPanel = new();
+    private readonly Panel statusAccent = new();
     private readonly Button start = new();
     private readonly Label sub = new();
     private readonly Button cancel = new();
     private readonly ComboBox language = new();
     private readonly Label languageLabel = new();
     private readonly Frontend[] options = [Frontend.Electron, Frontend.WebView2, Frontend.WebUI];
+    public string? ModeToLaunch { get; private set; }
 
     public LauncherForm()
     {
@@ -204,68 +214,104 @@ internal sealed class LauncherForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(540, 360);
+        ClientSize = new Size(720, 448);
         BackColor = Color.FromArgb(29, 30, 34);
         ForeColor = Color.FromArgb(238, 238, 242);
         Font = new Font("Segoe UI", 10F);
 
         var accent = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Color.FromArgb(244, 190, 108) };
         Controls.Add(accent);
-        var heading = new Label { Text = "RD Flow", Font = new Font("Segoe UI Semibold", 21F), AutoSize = true,
-            Location = new Point(30, 30), ForeColor = Color.White };
-        sub = new Label { Text = L10n.T("选择工作台的启动方式", "Choose how the workbench opens"), AutoSize = true, Location = new Point(32, 75),
+        var heading = new Label { Text = "RD Flow", Font = new Font("Segoe UI Semibold", 24F), AutoSize = true,
+            Location = new Point(36, 34), ForeColor = Color.White };
+        sub = new Label { Text = L10n.T("选择工作台的启动方式", "Choose how the workbench opens"), AutoSize = false,
+            Location = new Point(38, 91), Size = new Size(470, 30), TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = Color.FromArgb(174, 177, 187) };
         Controls.Add(heading); Controls.Add(sub);
 
+        languageLabel.Text = L10n.T("语言", "Language");
+        languageLabel.AutoSize = false;
+        languageLabel.TextAlign = ContentAlignment.MiddleLeft;
+        languageLabel.Padding = new Padding(24, 0, 0, 0);
+        languageLabel.ForeColor = Color.FromArgb(174, 177, 187);
+        languageLabel.BackColor = Color.Transparent;
+        languageLabel.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float y = (languageLabel.ClientSize.Height - 14) / 2F;
+            using var pen = new Pen(Color.FromArgb(174, 177, 187), 1.35F);
+            e.Graphics.DrawEllipse(pen, 2, y, 14, 14);
+            e.Graphics.DrawEllipse(pen, 5.5F, y, 7, 14);
+            e.Graphics.DrawLine(pen, 3, y + 5, 15, y + 5);
+            e.Graphics.DrawLine(pen, 3, y + 9, 15, y + 9);
+        };
+        Controls.Add(languageLabel);
         select.DropDownStyle = ComboBoxStyle.DropDownList;
         select.DrawMode = DrawMode.OwnerDrawFixed;
-        select.ItemHeight = 38;
-        select.Font = new Font("Segoe UI", 11F);
+        select.ItemHeight = 42;
+        select.Font = new Font("Segoe UI", 12F);
         select.FlatStyle = FlatStyle.Flat;
         select.BackColor = Color.FromArgb(38, 39, 44);
         select.ForeColor = ForeColor;
-        select.Location = new Point(32, 125);
-        select.Size = new Size(476, 42);
+        select.DropDownHeight = 190;
+        select.IntegralHeight = false;
+        select.Location = new Point(38, 177);
+        select.Size = new Size(644, 48);
         select.DrawItem += DrawOption;
         foreach (var option in options) select.Items.Add(option);
         select.SelectedIndexChanged += (_, _) => RenderSelection();
         Controls.Add(select);
 
-        info.Location = new Point(34, 184);
-        info.Size = new Size(470, 72);
+        modeLabel.Text = L10n.T("启动方式", "Startup mode");
+        modeLabel.AutoSize = true;
+        modeLabel.Location = new Point(38, 145);
+        modeLabel.ForeColor = Color.FromArgb(218, 219, 224);
+        modeLabel.Font = new Font("Segoe UI Semibold", 10F);
+        Controls.Add(modeLabel);
+
+        statusPanel.Location = new Point(38, 247);
+        statusPanel.Size = new Size(644, 66);
+        statusPanel.BackColor = Color.FromArgb(38, 39, 44);
+        statusPanel.BorderStyle = BorderStyle.FixedSingle;
+        Controls.Add(statusPanel);
+        statusAccent.Location = new Point(0, 0);
+        statusAccent.Size = new Size(3, 66);
+        statusAccent.BackColor = Color.FromArgb(244, 190, 108);
+        statusPanel.Controls.Add(statusAccent);
+        info.Location = new Point(19, 10);
+        info.Size = new Size(605, 44);
         info.ForeColor = Color.FromArgb(174, 177, 187);
         info.AutoEllipsis = true;
-        Controls.Add(info);
+        info.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        statusPanel.Controls.Add(info);
+
+        var footerLine = new Panel { Location = new Point(38, 363), Size = new Size(644, 1), BackColor = Color.FromArgb(57, 58, 64) };
+        Controls.Add(footerLine);
 
         cancel = new Button { Text = L10n.T("取消", "Cancel"), DialogResult = DialogResult.Cancel, FlatStyle = FlatStyle.Flat,
-            Location = new Point(285, 290), Size = new Size(104, 40), BackColor = Color.FromArgb(43, 44, 49), ForeColor = ForeColor };
+            Location = new Point(450, 381), Size = new Size(110, 44), BackColor = Color.FromArgb(43, 44, 49), ForeColor = ForeColor };
         // Application.Run(new LauncherForm()) does not honour DialogResult on its
         // own; without an explicit Close() the Cancel button appears dead.
         cancel.Click += (_, _) => Close();
         start.Text = L10n.T("启动", "Start");
         start.FlatStyle = FlatStyle.Flat;
-        start.Location = new Point(400, 290);
-        start.Size = new Size(108, 40);
+        start.Location = new Point(572, 381);
+        start.Size = new Size(110, 44);
         start.BackColor = Color.FromArgb(244, 190, 108);
         start.ForeColor = Color.FromArgb(35, 29, 22);
-        start.Font = new Font("Segoe UI Semibold", 10F);
+        start.Font = new Font("Segoe UI Semibold", 11F);
         start.Click += (_, _) => LaunchSelected();
         cancel.FlatAppearance.BorderColor = Color.FromArgb(65, 66, 72);
+        cancel.FlatAppearance.BorderSize = 1;
         start.FlatAppearance.BorderSize = 0;
         Controls.Add(cancel); Controls.Add(start);
-        languageLabel.Text = L10n.T("语言", "Language");
-        languageLabel.AutoSize = true;
-        languageLabel.Location = new Point(34, 301);
-        languageLabel.ForeColor = Color.FromArgb(174, 177, 187);
-        Controls.Add(languageLabel);
 
         language.DropDownStyle = ComboBoxStyle.DropDownList;
         language.FlatStyle = FlatStyle.Flat;
         language.Font = new Font("Segoe UI", 10F);
         language.BackColor = Color.FromArgb(38, 39, 44);
         language.ForeColor = ForeColor;
-        language.Location = new Point(112, 296);
-        language.Size = new Size(150, 28);
+        language.Size = new Size(150, 34);
+        language.Location = new Point(ClientSize.Width - 38 - language.Width, 38);
         foreach (string item in new[] { "System", "中文", "English" }) language.Items.Add(item);
         language.SelectedIndexChanged += (_, _) =>
         {
@@ -300,7 +346,9 @@ internal sealed class LauncherForm : Form
         e.DrawBackground();
         using var brush = new SolidBrush(disabled ? Color.FromArgb(135, 137, 145) : ForeColor);
         string label = FrontendName(option) + (status is null ? L10n.T("  ·  尚未检测", "  ·  not checked") : status.Supported ? L10n.T("  ·  可用", "  ·  available") : status.Unknown ? L10n.T("  ·  待检测", "  ·  pending") : L10n.T("  ·  不支持", "  ·  unsupported"));
-        e.Graphics.DrawString(label, Font, brush, new PointF(e.Bounds.X + 12, e.Bounds.Y + 9));
+        TextRenderer.DrawText(e.Graphics, label, select.Font,
+            new Rectangle(e.Bounds.X + 14, e.Bounds.Y, e.Bounds.Width - 26, e.Bounds.Height),
+            brush.Color, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         e.DrawFocusRectangle();
     }
 
@@ -312,19 +360,28 @@ internal sealed class LauncherForm : Form
         start.Enabled = status?.Supported == true || status?.Unknown == true;
         start.BackColor = start.Enabled ? Color.FromArgb(244, 190, 108) : Color.FromArgb(74, 68, 61);
         info.ForeColor = status is { Supported: false, Unknown: false } ? Color.FromArgb(231, 139, 143) : Color.FromArgb(174, 177, 187);
-        info.Text = status?.Text ?? L10n.T("尚未检测启动兼容性。请先运行 install_requirements_and_test_environment.cmd。", "Startup compatibility has not been checked yet. Run install_requirements_and_test_environment.cmd first.");
+        statusAccent.BackColor = status is { Supported: false, Unknown: false } ? Color.FromArgb(231, 139, 143) : Color.FromArgb(244, 190, 108);
+        info.Text = status?.Supported == true
+            ? select.SelectedIndex switch
+            {
+                0 => L10n.T("在 Electron 桌面窗口中打开工作台。", "Open the workbench in an Electron desktop window."),
+                1 => L10n.T("在独立应用窗口中打开工作台。", "Open the workbench in its own app window."),
+                _ => L10n.T("在默认浏览器中打开；后端服务窗口会保持运行。", "Opens in your default browser; the backend console stays open.")
+            }
+            : status?.Text ?? L10n.T("尚未检测启动兼容性。请先运行 install_requirements_and_test_environment.cmd。", "Startup compatibility has not been checked yet. Run install_requirements_and_test_environment.cmd first.");
         select.Invalidate();
     }
 
     private void ApplyLanguage()
     {
         sub.Text = L10n.T("选择工作台的启动方式", "Choose how the workbench opens");
+        modeLabel.Text = L10n.T("启动方式", "Startup mode");
         cancel.Text = L10n.T("取消", "Cancel");
         start.Text = L10n.T("启动", "Start");
         languageLabel.Text = L10n.T("语言", "Language");
-        // The two languages have different label widths; anchor the selector to the
-        // label instead of a fixed offset so neither overlaps at 150% DPI.
-        language.Location = new Point(languageLabel.Left + languageLabel.PreferredWidth + 10, 296);
+        languageLabel.Size = new Size(TextRenderer.MeasureText(languageLabel.Text, languageLabel.Font).Width + 28, language.Height);
+        languageLabel.Location = new Point(language.Left - languageLabel.Width - 10, language.Top);
+        languageLabel.Invalidate();
         select.Invalidate();
         RenderSelection();
     }
@@ -340,9 +397,8 @@ internal sealed class LauncherForm : Form
         if (status is not null && status.Supported == false && status.Unknown == false) return;
         LauncherSettings.LastFrontend = Key(mode);
         LauncherSettings.Save();
-        Hide();
-        try { FrontendHost.Start(Key(mode)); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "RD Flow Workbench", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        ModeToLaunch = Key(mode);
+        DialogResult = DialogResult.OK;
         Close();
     }
 
@@ -357,7 +413,14 @@ internal sealed class LocalService : IDisposable
     public string Url { get; }
     public string Token { get; }
     public string ReadyFile { get; }
-    public bool HasExited => process.HasExited;
+    public bool HasExited
+    {
+        get
+        {
+            try { return process.HasExited; }
+            catch (InvalidOperationException) { return true; }
+        }
+    }
 
     private LocalService(Process child, string url, string token, string readyFile)
     { process = child; process.EnableRaisingEvents = true; Url = url; Token = token; ReadyFile = readyFile; }
@@ -508,8 +571,8 @@ internal sealed class WebViewWindow : Form
         Icon = TryIcon();
         BackColor = Color.FromArgb(29, 30, 34); Controls.Add(webView);
         Shown += async (_, _) => await LoadWorkbench();
-        FormClosing += (_, _) => { closing = true; service.Dispose(); };
-        serviceMonitor.Tick += (_, _) => { if (service.HasExited) Close(); };
+        FormClosing += (_, _) => closing = true;
+        serviceMonitor.Tick += (_, _) => { if (!closing && service.HasExited) Close(); };
         serviceMonitor.Start();
         FormClosed += (_, _) => { serviceMonitor.Stop(); serviceMonitor.Dispose(); };
     }

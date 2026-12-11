@@ -428,7 +428,15 @@ dialog>header .rd-icon {background:transparent;border-color:transparent}
 .rd-guide-ai small:empty {display:none}
 .rd-guide ol {padding-left:1.55em;margin:6px 0}
 .rd-guide p+p,.rd-guide h3+p {margin-top:6px}
-.rd-guide article {display:grid;gap:10px;margin-top:18px}
+.rd-guide article {
+  display:grid;grid-template-columns:minmax(240px,30%) minmax(0,1fr);
+  grid-template-areas:"preview title" "preview summary" "preview prompt";
+  align-items:start;gap:6px 18px;margin-top:18px
+}
+.rd-guide article>img {grid-area:preview;align-self:center;width:100%;height:auto;aspect-ratio:1048/256;object-fit:contain;image-rendering:pixelated;background:var(--field);border:1px solid var(--hair);border-radius:8px}
+.rd-guide article>h4 {grid-area:title}
+.rd-guide article>p {grid-area:summary;margin:0}
+.rd-guide article>details {grid-area:prompt;margin-top:0}
 .rd-guide article+article {padding-top:18px;border-top:1px solid var(--hair)}
 .rd-guide h4 {margin:0}
 .rd-guide details {margin-top:5px}
@@ -457,6 +465,8 @@ dialog>header .rd-icon {background:transparent;border-color:transparent}
   .rd-controls {border-right:0;border-bottom:1px solid var(--line)}
   .rd-canvas-frame {min-height:320px}
   .rd-bar {padding:0 16px}
+  .rd-guide article {grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "summary" "preview" "prompt"}
+  .rd-guide article>img {width:min(100%,560px);justify-self:start}
 }
 @media(max-width:520px) {
   .rd-settings {padding:14px}
